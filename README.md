@@ -81,6 +81,8 @@ Rani selalu Claude Code. Worker bawaannya juga Claude Code, tapi bisa agent lain
 
 Agent lain bisa ditambah di `agents` pada config, misalnya `"codex": {"argv": ["codex"]}`. Isian yang tersedia: `{tab}`, `{session}`, `{settings}`, `{worktree}`, `{item}`. Agent tambahan tidak punya pengaman dari template ini; yang berlaku hanya izin bawaannya.
 
+Droid menampilkan dialog trust di tab worker untuk tiap worktree baru; jawab dulu supaya tugasnya mulai.
+
 Memakai agent lain berarti kode project itu ikut terkirim ke penyedianya.
 
 ## Pengaturan
