@@ -1,7 +1,7 @@
-"""Jalankan dan tutup worker: sesi Claude Code sendiri, di worktree dan tab Herdr sendiri."""
+"""Jalankan dan tutup worker: sesi agent sendiri (bawaan Claude Code), di worktree dan tab Herdr sendiri."""
 import argparse, json, os, re, sys, time, uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import core
+import agents, core
 from tracker import EMPTY
 
 BRIEF = """Kamu worker untuk item {id}. Tugas ini dari {boss} lewat {rani} (koordinator, sesi `{rani}`).
@@ -11,17 +11,27 @@ TUGAS:
 
 CARA KERJA:
 1. Ikuti CLAUDE.md, AGENTS.md, README, dan skill di repo ini. CLAUDE.md milik {rani} tidak berlaku untukmu. Kerja hanya di worktree ini; jangan ubah folder utama repo atau repo lain.
-2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.
-3. Push biasa ke branch-mu sendiri (`git push -u origin {branch}`) boleh tanpa tanya. Yang lain yang sampai ke orang lain (push ke branch lain, force push, PR/MR, merge, issue, komentar, publish, upload, deploy, kirim dokumen) dan migrasi database menunggu izin {boss} yang diteruskan {rani}, satu izin untuk satu aksi. Pengaman akan memunculkan konfirmasi di tab ini; jangan mencari jalan lain untuk menghindarinya.
+{rules}
 4. Catat status di tracker setiap ganti langkah (mulai, test lolos/gagal, butuh keputusan, selesai), juga waktu {boss} memberi instruksi langsung di tab-mu:
    python3 -I {root}/scripts/tracker.py progress {id} "<apa yang sedang/baru terjadi>" --phase <build|ship> --next "<apa berikutnya, nunggu siapa>"
    - build = mengerjakan dan mengecek; ship = PR, CI, merge, publish, atau kirim.
    - Semua yang menunggu {boss} wajib memakai --decision "<pertanyaannya>". Tanpa itu kartunya tidak masuk kolom PERLU DIJAWAB.
    - Selesai atau butuh keputusan: tambah --report "<2-3 baris ringkasan>". Lanjut kerja lagi: --status working.
    - Satu baris, pendek, tanpa token/secret. Hanya item {id}; status done/dropped urusan {rani}.
-5. Kalau butuh keputusan, kirim ke `{rani}` lewat SendMessage: apa pilihannya dan rekomendasimu.
-6. Kalau selesai, kirim ke `{rani}` lewat SendMessage: item, hasilnya di mana (branch dan SHA, sudah di-push atau belum), file yang berubah, test/cek beserta hasilnya, yang tidak bisa diverifikasi, dan keputusan yang dibutuhkan.
+{report}"""
+OUTBOUND = "push ke branch lain, force push, PR/MR, merge, issue, komentar, publish, upload, deploy, kirim dokumen"
+PUSH = "3. Push biasa ke branch-mu sendiri (`git push -u origin {branch}`) boleh tanpa tanya. "
+RULES = {
+    "ask": "2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.\n" + PUSH + "Yang lain yang sampai ke orang lain ({outbound}) dan migrasi database menunggu izin {boss} yang diteruskan {rani}, satu izin untuk satu aksi. Pengaman akan memunculkan konfirmasi di tab ini; jangan mencari jalan lain untuk menghindarinya.",
+    "deny": "2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.\n" + PUSH + "Yang lain yang sampai ke orang lain ({outbound}) akan ditolak pengaman. Jangan mencari jalan lain: tulis perintah persisnya di --decision, {rani} yang menjalankannya setelah {boss} setuju. Migrasi database juga menunggu izin {boss}.",
+    "own": "2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr. Jangan mengubah pengaturan izinmu sendiri.\n3. Yang sampai ke orang lain (push, {outbound}) dan migrasi database hanya dijalankan setelah {boss} menyetujuinya, satu izin untuk satu aksi.",
+}
+SEND = """5. Kalau butuh keputusan, kirim ke `{rani}` lewat SendMessage: apa pilihannya dan rekomendasimu.
+6. Kalau selesai, kirim ke `{rani}` lewat SendMessage: {done}
 Kalau SendMessage tidak tersedia, cukup tracker.py dengan --report."""
+TRACK = """5. Kamu tidak punya jalur pesan langsung ke {rani}. Setiap tracker.py dengan --decision atau --report, dijalankan dari worktree ini, otomatis memberi tahu {rani}. Tulis pilihan dan rekomendasimu di --decision.
+6. Kalau selesai, isi --report dengan: {done}"""
+DONE = "item, hasilnya di mana (branch dan SHA, sudah di-push atau belum), file yang berubah, test/cek beserta hasilnya, yang tidak bisa diverifikasi, dan keputusan yang dibutuhkan."
 STANDBY = "Worker siaga untuk repo ini. Baca README dan aturan repo, lihat kondisi git. Lalu sapa {boss} singkat di tab ini: kondisi repo dan tanya tugasnya. Jangan mengubah apa pun sebelum ada tugas."
 
 
@@ -54,6 +64,8 @@ def start(a):
     top = git(repo, "rev-parse", "--show-toplevel").stdout.strip()
     if not top: raise SystemExit(f"{repo} bukan repo git")
     if os.path.realpath(top) != repo: raise SystemExit(f"Pakai root repo: {top}")
+    agent, argv = agents.pick(a.agent)
+    hold = agents.HOLD.get(agent)
     tab = "w-" + a.id
     running = live_workers()
     if any(t["where"].endswith(" / " + tab) for t in running): raise SystemExit(f"Worker {tab} sudah jalan")
@@ -75,19 +87,19 @@ def start(a):
         r = git(repo, "worktree", "add", *([tree, branch] if exists else ["--no-track", "-b", branch, tree, ref]), timeout=120)
         if r.returncode: raise SystemExit("worktree gagal: " + r.stderr.strip())
 
-    session, boss = str(uuid.uuid4()), core.CFG["boss"]
+    session, boss, rani = str(uuid.uuid4()), core.CFG["boss"], core.CFG["coordinator"]
     task = a.task or STANDBY.format(boss=boss)
-    brief = BRIEF.format(id=a.id, boss=boss, rani=core.CFG["coordinator"], root=core.ROOT, task=task, branch=branch)
-    settings = os.path.join(core.ROOT, "worker-settings.json")
-    app("tab.new", {"name": tab, "space": space, "folder": tree, "focus": False,
-                    "argv": ["claude", "--name", tab, "--session-id", session, "--settings", settings], "task": brief})
+    words = dict(boss=boss, rani=rani, branch=branch, outbound=OUTBOUND, done=DONE)
+    brief = BRIEF.format(id=a.id, root=core.ROOT, task=task, rules=RULES[hold or "own"].format(**words), report=(SEND if agent == "claude" else TRACK).format(**words), **words)
+    run = agents.command(agent, argv, tab=tab, session=session, settings=agents.settings(agent, a.id), worktree=tree, item=a.id)
+    app("tab.new", {"name": tab, "space": space, "folder": tree, "focus": False, "argv": run, "task": brief})
     term = None
     for _ in range(30):
         term = core.find_terminal(tab)
         if term: break
         time.sleep(0.5)
     if not term: raise SystemExit("Tab dibuat, tapi terminalnya tidak muncul dalam 15 detik")
-    worker = {"name": tab, "terminal": term["address"], "session": session, "worktree": tree, "branch": branch, "base": base, "started": core.now()}
+    worker = {"name": tab, "agent": agent, "terminal": term["address"], "session": session if any("{session}" in x for x in argv) else None, "worktree": tree, "branch": branch, "base": base, "started": core.now()}
     with core.edit("tracker.json", EMPTY) as store:
         new = a.id not in store["items"]
         it = store["items"].setdefault(a.id, {"id": a.id, "phase": "build", "next": "", "decision": "", "report": "", "created": core.now()})
@@ -96,7 +108,8 @@ def start(a):
         it.pop("closed_at", None)
         core.log(it, "worker", json.dumps(worker, ensure_ascii=False))
     sha = git(tree, "rev-parse", "--short", "HEAD").stdout.strip()
-    print(json.dumps({"worker": tab, "terminal": term["address"], "worktree": tree, "branch": branch, "base": f"{ref} ({sha})", "fetched": fetched,
+    if not hold: print(f"Perhatian: tidak ada pengaman aksi keluar untuk agent {agent}. Yang berlaku hanya izin bawaan agent itu.", file=sys.stderr)
+    print(json.dumps({"worker": tab, "agent": agent, "terminal": term["address"], "worktree": tree, "branch": branch, "base": f"{ref} ({sha})", "fetched": fetched,
                       "workers": f"{len(running) + 1}/{core.CFG['max_workers']}"}, ensure_ascii=False, indent=1))
 
 
@@ -126,6 +139,7 @@ def main():
     s = p.add_subparsers(dest="cmd", required=True)
     a = s.add_parser("start"); a.add_argument("id"); a.add_argument("--repo", required=True); a.add_argument("--title", required=True)
     a.add_argument("--task", help="brief lengkap; kosong = worker siaga"); a.add_argument("--base")
+    a.add_argument("--agent", help="dari config `agents`: " + ", ".join(core.CFG["agents"]))
     s.add_parser("stop").add_argument("id")
     s.add_parser("list"); s.add_parser("repos")
     a = p.parse_args()

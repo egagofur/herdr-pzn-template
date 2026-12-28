@@ -326,30 +326,33 @@ def mcp(tool, local=()):
     if not words or words[0] not in MCP_READ: raise Ask(f"tool {action} di {server} bisa mengubah data di luar")
 
 
-def worker_of(session, cwd):
+def worker_of(session, item=None):
     """The worker this session is, from the tracker."""
     import core
     for it in core.read("tracker.json", {"items": {}})["items"].values():
         w = it.get("worker")
-        if w and w.get("session") == session and it["status"] not in ("done", "dropped"): return w
+        if w and (it["id"] == item if item else w.get("session") == session) and it["status"] not in ("done", "dropped"): return w
 
 
-def judge(d):
-    """None when the call may go its normal way, else the reason to ask."""
+def judge(d, item=None):
+    """None when the call may go its normal way, else the reason to ask. `item` names the worker for agents that don't start with a known session."""
     tool, given = d.get("tool_name", ""), d.get("tool_input") or {}
     try:
+        if "___" in tool and not tool.startswith("mcp__"): tool = "mcp__" + tool.replace("___", "__", 1)  # Droid
         if tool.startswith("mcp__"):
             import core
             mcp(tool, core.CFG.get("local_mcp", []))
-        elif tool in ("Bash", "Monitor", "PowerShell") and given.get("command"):
+        elif tool in ("Bash", "Monitor", "PowerShell", "Execute") and given.get("command"):
             cwd = d.get("cwd") or os.getcwd()
-            Guard(cwd, worker_of(d.get("session_id"), cwd)).shell(given["command"])
+            Guard(cwd, worker_of(d.get("session_id"), item)).shell(given["command"])
     except Ask as e: return str(e)
 
 
 def main():
-    why = judge(json.load(sys.stdin))
-    if why: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": f"Pengaman Rani: {why}. Setujui hanya kalau ini memang yang kamu mau."}}, ensure_ascii=False))
+    item = sys.argv[2] if sys.argv[1:2] == ["--deny"] else None
+    why = judge(json.load(sys.stdin), item)
+    if why and item: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": f"Pengaman Rani: {why}. Agent ini tidak bisa menjalankannya. Jangan cari jalan lain: catat lewat tracker.py dengan --decision, lalu Rani yang menjalankannya setelah disetujui."}}, ensure_ascii=False))
+    elif why: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": f"Pengaman Rani: {why}. Setujui hanya kalau ini memang yang kamu mau."}}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
