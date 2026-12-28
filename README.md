@@ -76,11 +76,14 @@ python3 -I ~/rani/scripts/adapter.py disable mattermost
 **Mattermost** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas. Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) yang sudah login.
 
 PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM, kecuali [notifikasi](#notifikasi) dinyalakan. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
+**Slack** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas di thread atau DM itu. Butuh app internal Slack buatanmu sendiri dengan scope baca; tokennya disimpan di Keychain atau secret-tool, bukan di config. Caranya di [GUIDE.md](rani/adapters/slack/GUIDE.md). Belum diuji dengan workspace sungguhan.
+
+PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
 
 Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
 
 - `adapter.json`: `title`, `description`, `defaults` (wajib ada `enabled` dan `minutes`)
-- `adapter.py`: `check(cfg, core)` dan `fetch(cfg, state, waiting, core)`. `fetch` mengembalikan daftar `{key, title, from, source, ask, url, at, answered}`
+- `adapter.py`: `check(cfg, core)` dan `fetch(cfg, state, waiting, core)`. `fetch` mengembalikan daftar `{key, title, from, source, ask, url, at, answered}`. Opsional `validate(cfg)`: lempar `ValueError` untuk menolak pengaturan sebelum disimpan
 - `GUIDE.md`: cara Rani membalas lewat aplikasi itu
 
 ## Notifikasi
@@ -104,6 +107,7 @@ python3 -I ~/rani/scripts/notify.py disable
 - Tidak ada token di repo, config, atau data. Login tetap disimpan `gh`, `glab`, dan CLI adapter masing-masing.
 - Installer tidak butuh sudo, tidak mengunduh apa pun, dan membackup file yang ia timpa. `--dry-run` menunjukkan semuanya dulu.
 - Board hanya membaca GitHub, GitLab, dan Mattermost. Aksi keluar oleh Rani dan worker ditahan [pengaman](#pengaman-aksi-keluar).
+- Board hanya membaca GitHub, GitLab, Mattermost, dan Slack. Token Slack diambil dari `token_command` tiap kali jalan dan tidak disimpan. Rani diinstruksikan meminta ok sebelum push, membuat PR, berkomentar, atau mengirim pesan. Itu instruksi, bukan penghalang teknis: pengamannya tetap mode izin Claude Code, jadi pilih mode yang sesuai.
 - Isi pesan, issue, dan PR yang kamu teruskan ke Rani ikut terkirim ke penyedia model AI-mu. Cek aturan kantormu.
 - Semua data board tersimpan lokal di `~/rani/data/`.
 
