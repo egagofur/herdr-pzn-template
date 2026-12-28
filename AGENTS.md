@@ -18,7 +18,8 @@ Yang bertanda `KURANG` harus beres dulu. Herdr: https://github.com/herdrdev/herd
 1. Folder tempat repo-repo mereka (`--repo-root`, boleh lebih dari satu).
 2. GitHub, GitLab, keduanya, atau tidak? (`--github`, `--gitlab-host <host>`). Cek `gh auth status` / `glab auth status`; kalau belum login, minta pengguna login.
 3. Catat biaya dan limit Claude di board? (`--statusline`). Jelaskan: ini mengubah `statusLine` di `~/.claude/settings.json`; status line lama tetap tampil dan ada backup.
-4. Pakai Mattermost? Kalau tidak, lewati langkah 5.
+4. Pakai Mattermost atau Slack? Kalau tidak, lewati langkah 5.
+5. Mau notifikasi walau jendela Herdr tertutup? Kalau tidak, lewati langkah 6.
 
 Jangan tanya batas worker: installer memilihnya dari RAM (5, 10, atau 20).
 
@@ -37,12 +38,14 @@ herdr-app status
 python3 -I ~/rani/scripts/forge.py refresh
 python3 -I ~/rani/scripts/start.py
 ```
+Setelah itu jalankan `python3 install.py --doctor` dan bereskan yang bertanda `PERLU`.
+
 `errors` di `status` harus kosong. Kalau font belum berubah: `herdr-app do app.restart`. Lewati `forge.py` kalau GitHub dan GitLab tidak dipakai. `herdr-app` atau `hc` tidak ada di PATH? Coba `~/.local/bin/`.
 
 Lalu minta pengguna membuka tab **rani** dan menjawab dialog trust sendiri.
 
-## 5. Adapter Mattermost (opsional)
-Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) terpasang dan pengguna sudah `mattermost login`.
+## 5. Adapter (opsional)
+**Mattermost.** Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) terpasang dan pengguna sudah `mattermost login`.
 ```bash
 python3 -I ~/rani/scripts/adapter.py check mattermost
 python3 -I ~/rani/scripts/adapter.py enable mattermost --set url=https://chat.contoh.com
@@ -50,8 +53,22 @@ python3 -I ~/rani/scripts/adapter.py refresh mattermost
 ```
 Melepasnya: `adapter.py disable mattermost`.
 
-## 6. Tutup
-Laporkan yang terpasang, yang dilewati, dan yang gagal. Beri contoh pertama untuk tab rani: `jalankan worker untuk project <nama repo>`.
+**Slack.** Ikuti `~/rani/adapters/slack/GUIDE.md`. Pengguna sendiri yang membuat app Slack dan menyimpan tokennya, di terminalnya sendiri. Jangan meminta tokennya dan jangan menjalankan `token_command`. Sesudah itu:
+```bash
+python3 -I ~/rani/scripts/adapter.py check slack
+python3 -I ~/rani/scripts/adapter.py enable slack
+```
+
+## 6. Notifikasi (opsional, macOS)
+```bash
+python3 -I ~/rani/scripts/notify.py test
+python3 -I ~/rani/scripts/notify.py enable
+python3 -I ~/rani/scripts/notify.py status
+```
+Tanya dulu apakah notifikasi `test` benar-benar muncul di layar. Kalau tidak, minta pengguna mengizinkan Script Editor di System Settings > Notifications.
+
+## 7. Tutup
+Laporkan yang terpasang, yang dilewati, dan yang gagal. Beri contoh pertama untuk tab rani: `jalankan worker untuk project <nama repo>`. Kalau pengguna ingin melihat tampilannya dulu, tawarkan `python3 -I ~/rani/scripts/demo.py on`, dan `off` untuk menghapus contohnya.
 
 ## Perbarui dan lepas
 - Perbarui: `git pull --ff-only`, lalu `python3 install.py`. Config dan data tetap. Jalankan juga setelah Herdr diperbarui.

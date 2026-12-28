@@ -67,6 +67,14 @@ class Install(Base):
         self.assertEqual(self.get("herdr app/mods/sheet-side/main.js"), shipped)
         self.assertTrue(os.path.exists(os.path.join(self.rani, "config.json")))
 
+    def test_demo_only_touches_its_own_rows(self):
+        self.install(); self.rani_py("inbox", "add", "punyaku"); self.rani_py("tracker", "add", "asli", "Asli")
+        before = [json.loads(self.get(f"rani ku/data/{n}.json")) for n in ("inbox", "tracker")]
+        for _ in range(2): self.rani_py("demo", "on")
+        self.rani_py("snapshot"); snap = json.loads(self.get("rani ku/data/snapshot.json"))
+        self.assertEqual((len(snap["inbox"]), len(snap["items"])), (4, 5)); self.assertIn("punyaku", self.rani_py("inbox", "list"))
+        self.rani_py("demo", "off"); self.assertEqual(before, [json.loads(self.get(f"rani ku/data/{n}.json")) for n in ("inbox", "tracker")])
+
     def test_doctor(self):
         self.assertIn("PERLU template terpasang", self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=False))
         self.install("--repo-root", self.tmp); before = [(f, os.path.getmtime(f)) for f in self.files()]
