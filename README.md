@@ -47,6 +47,8 @@ Layar PR menampilkan status CI, konflik, dan review dari GitHub dan GitLab. Filt
 
 Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
 
+Worktree yang sudah selesai bisa dibersihkan satu per satu: `python3 -I ~/rani/scripts/cleanup.py list` menampilkan ukuran dan alasannya, `cleanup.py remove <item>` menghapus satu. Rani menawarkannya setelah PR di-merge dan selalu bertanya dulu. Penghapusan ditolak kalau sesinya masih jalan, ada perubahan atau commit yang belum di-push, stash, atau file seperti `.env`. Branch lokal hanya ikut dihapus kalau terbukti sudah di-merge.
+
 ## Pengaturan
 
 `~/rani/config.json`:

@@ -198,6 +198,7 @@ class Guard(Base):
         self.put("x.sh", "#!/bin/sh\necho hai\ngit push origin main\n"); self.put("y.sh", "#!/bin/sh\n# git push di sini dilarang\necho hai\n")
         self.put("k.py", 'import subprocess\nsubprocess.run(["gh", "pr", "merge", "3"])\n'); self.put("package.json", json.dumps({"scripts": {"kirim": "git push origin main", "cek": "tsc"}}))
         for c, want in (("sh x.sh", "ask"), ("./x.sh", "ask"), ("python3 k.py", "ask"), ("npm run kirim", "ask"), ("sh y.sh", None), ("npm run cek", None), (f"python3 -I '{self.rani}/scripts/forge.py' list prs", None),
+                        (f"python3 -I '{self.rani}/scripts/cleanup.py' list", None), (f"python3 -I '{self.rani}/scripts/cleanup.py' remove a", "ask"),
                         ("cat > n.md <<'EOF'\ngit push\nEOF", None), ("bash <<'EOF'\ngit push\nEOF", "ask"), ("python3 - <<'EOF'\nimport os; os.system('git push')\nEOF", "ask")):
             self.assertEqual(self.ask(c), want, c)
         self.git("-C", self.repo, "config", "alias.kirim", "push origin main"); self.git("-C", self.repo, "config", "alias.s", "status -sb"); self.git("-C", self.repo, "config", "alias.z", "!gh pr merge 3")

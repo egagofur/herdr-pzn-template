@@ -150,6 +150,7 @@ class Guard:
         elif name in SHELLS or name in ("source", "."): self.run_shell(name, args, piped, bodies, text)
         elif base in CODE and not (base == "bun" and args[:1] and args[0] in ("run", "publish", "x")):
             if "-m" in args and base == "python": return self.command(args[args.index("-m") + 1:])
+            if options(args)[1:2] == ["remove"] and os.path.basename(options(args)[0]) == "cleanup.py": raise Ask("menghapus worktree worker")
             for i, x in enumerate(args):
                 if x in ("-c", "-e", "-p", "-r", "--eval", "--print", "eval") and args[i + 1:]: self.code(args[i + 1])
             if not options(args) or "-" in args: self.code("\n".join(bodies) + (text if piped else ""))
@@ -201,7 +202,7 @@ class Guard:
     def file(self, path, scan):
         """Look inside a script before it runs. scan=None means a shell script, judged command by command."""
         path = os.path.join(self.cwd or "/", os.path.expanduser(path))
-        if os.path.dirname(os.path.realpath(path)) == os.path.dirname(os.path.realpath(__file__)): return  # Rani's own scripts only read
+        if os.path.dirname(os.path.realpath(path)) == os.path.dirname(os.path.realpath(__file__)): return  # Rani's own scripts reach nobody else
         try:
             with open(path, "rb") as f: data = f.read(200_000)
         except OSError: return
