@@ -43,6 +43,8 @@ Buka tab **rani**, jawab dialog trust, lalu ketik misalnya `jalankan worker untu
 | Kanban | Antre, dikerjain, perlu dijawab, selesai, plus riwayat sesi |
 | Ringkasan | Biaya, item, izin, dan inbox per hari |
 
+Layar PR menampilkan status CI, konflik, dan review dari GitHub dan GitLab. Filter PERLU DIPERBAIKI berisi PR-mu yang CI-nya gagal, konflik, atau diminta berubah. Tombol MINTA RANI PERBAIKI mengirim pesan ke Rani beserta nama cek yang gagal; tombol ini tidak push apa pun. Tanda "?" berarti statusnya belum diketahui, bukan lulus.
+
 Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
 
 ## Pengaturan
