@@ -75,6 +75,14 @@ class Install(Base):
         self.assertEqual((len(snap["inbox"]), len(snap["items"])), (4, 5)); self.assertIn("punyaku", self.rani_py("inbox", "list"))
         self.rani_py("demo", "off"); self.assertEqual(before, [json.loads(self.get(f"rani ku/data/{n}.json")) for n in ("inbox", "tracker")])
 
+    def test_decision_does_not_override_status(self):
+        self.install(); self.rani_py("tracker", "add", "x", "X")
+        status = lambda *a: self.rani_py("tracker", "set", "x", *a).split()[-1]
+        self.assertEqual(status("--decision", "a atau b?"), "needs_decision")
+        self.assertEqual(status("--decision", ""), "working")
+        self.assertEqual(status("--status", "dropped", "--decision", ""), "dropped")
+        self.assertEqual(status("--decision", ""), "dropped")
+
     def test_doctor(self):
         self.assertIn("PERLU template terpasang", self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=False))
         self.install("--repo-root", self.tmp); before = [(f, os.path.getmtime(f)) for f in self.files()]
