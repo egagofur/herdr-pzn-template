@@ -10,12 +10,14 @@ export const goto = item => { const t = tabOf(item); if (!t) return openSession(
 
 // Claude is the usual worker, so only another agent is named. Cost and context come from Claude Code's status line.
 const other = item => (item.worker?.agent ?? "claude") !== "claude";
+// "MATI" is only news for open work whose worker is gone: not for work that never started or is finished.
+const session = (item, st) => Boolean(st) || (Boolean(item.worker) && !["done", "dropped"].includes(item.status));
 
 export function card(item, on, wide = false) {
   const t = theme(), ask = item.status === "needs_decision", st = live(item);
   const color = ask ? C.lime : st === "done" ? C.green : st === "blocked" ? C.orange : C.purple;
   return slab(color, v_flex().w_full().p(9).gap(6)
-    .child(h_flex().w_full().gap(6).items_center().child(mono(item.id, 11).font_bold().flex_1().min_w(0).truncate()).child(status(st)))
+    .child(h_flex().w_full().gap(6).items_center().child(mono(item.id, 11).font_bold().flex_1().min_w(0).truncate()).when(session(item, st), el => el.child(status(st))))
     .child(div().w_full().text_size(11.5).line_height("16px").child(item.title))
     .when(ask, el => el.child(div().w_full().px(6).py(4).bg(C.lime).text_color(C.ink).font_family(MONO).text_size(10).line_height("14px").font_bold().child(`? ${item.decision}`)))
     .when(!ask && Boolean(item.next), el => el.child(next(item.next, 10.5, t.muted).line_height("14px")))
@@ -79,7 +81,7 @@ export class PanelView {
     const rows = item.history.map(h => ({ stamp: stamp(h.at), ev: h.ev, text: h.text }));
     const steps = Object.entries({ build: "BIKIN", ship: "RILIS" });
     const body = { ringkas: () => [
-      slab(C.white, v_flex().p(11).gap(8).child(h_flex().w_full().items_center().child(div().flex_1().min_w(0).truncate().text_size(15).font_bold().child(item.id.toUpperCase())).child(status(st)))
+      slab(C.white, v_flex().p(11).gap(8).child(h_flex().w_full().items_center().child(div().flex_1().min_w(0).truncate().text_size(15).font_bold().child(item.id.toUpperCase())).when(session(item, st), el => el.child(status(st))))
         .child(div().text_size(11.5).text_color(t.muted).child(item.title))
         .child(h_flex().w_full().gap(3).children(steps.map(([k, n]) => h_flex().flex_1().h(18).items_center().justify_center().border(1).border_color(item.phase === k ? C.lime : C.grey).bg(item.phase === k ? C.lime : t.background).text_color(item.phase === k ? C.ink : t.muted).child(mono(n, 9.5).font_bold()))))
         .child(mono(`FASE ${item.phase === "ship" ? 2 : 1}/2`, 9.5).text_color(t.muted)), { border: C.white, id: "w-hero" }),
