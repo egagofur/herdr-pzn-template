@@ -1,0 +1,121 @@
+import json, os, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FAKE = '''#!{py}
+import json, os, sys
+d = json.load(open(os.environ["FAKE_MM"]))
+a = [x for x in sys.argv[1:] if x != "--json"]
+print(json.dumps(d[a[0]] if a[0] != "read" else d["read"][a[1]]))
+'''
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t = tempfile.TemporaryDirectory(); self.addCleanup(t.cleanup)
+        self.tmp = os.path.realpath(t.name)
+        self.herdr, self.rani = os.path.join(self.tmp, "herdr app"), os.path.join(self.tmp, "rani ku")
+        self.put("herdr app/mods/sheet-side/main.js", 'svg(`mods/workspace-chrome/${name}.svg`); svg("mods/files/file.svg"); openOverlay({ mod: "sheet-side" }); svg("icons/shell.svg")')
+        self.put("claude/settings.json", json.dumps({"model": "opus", "statusLine": {"type": "command", "command": "printf 'lama'"}}))
+        self.env = {**os.environ, "HOME": self.tmp, "CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude"), "FAKE_MM": os.path.join(self.tmp, "mm.json")}
+
+    def put(self, name, text):
+        p = os.path.join(self.tmp, name); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f: f.write(text)
+        return p
+
+    def get(self, *parts):
+        with open(os.path.join(self.tmp, *parts)) as f: return f.read()
+
+    def run_py(self, *args, ok=True, stdin=None):
+        r = subprocess.run([sys.executable, *args], capture_output=True, text=True, env=self.env, input=stdin)
+        self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
+        return r.stdout + r.stderr
+
+    def install(self, *args): return self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--rani-home", self.rani, *args)
+    def rani_py(self, name, *args, **k): return self.run_py("-I", os.path.join(self.rani, "scripts", name + ".py"), *args, **k)
+    def files(self): return sorted(os.path.join(d, f) for d, _, fs in os.walk(self.tmp) for f in fs)
+
+
+class Install(Base):
+    def test_dry_run_writes_nothing(self):
+        before = self.files(); self.install("--dry-run"); self.assertEqual(before, self.files())
+
+    def test_install_update_uninstall(self):
+        shipped = self.get("herdr app/mods/sheet-side/main.js")
+        self.put("herdr app/layouts/rani.json", "punya orang")
+        self.install("--statusline", "--repo-root", "~/kode", "--gitlab-host", "gitlab.com", "--max-workers", "3")
+        self.assertEqual(self.get("herdr app/mods/sheet-side/main.js"), shipped)
+        self.assertEqual(self.get("herdr app/mods/rani-side/main.js"), 'svg(`mods/rani/icons/${name}.svg`); svg("mods/rani/icons/file.svg"); openOverlay({ mod: "rani-side" }); svg("icons/shell.svg")')
+        layout = self.get("herdr app/layouts/rani.json"); json.loads(layout)
+        self.assertIn('"mod": "rani-side"', layout); self.assertIn('"mod": "sheet-pane"', layout)  # absent mod: Herdr's own id stays
+        self.assertIn(json.dumps(self.rani), self.get("herdr app/mods/rani/local.js"))
+        backups = [f for f in self.files() if "/backups/" in f]
+        self.assertEqual(len(backups), 1); self.assertEqual(open(backups[0]).read(), "punya orang")
+        cfg = json.loads(self.get("rani ku/config.json"))
+        self.assertEqual((cfg["max_workers"], cfg["repo_roots"], cfg["gitlab_hosts"], cfg["github"]), (3, ["~/kode"], ["gitlab.com"], False))
+        once = self.get("claude/settings.json")
+        self.assertIn("0 file ditulis", self.install("--statusline"))
+        self.assertEqual(json.loads(self.get("rani ku/config.json")), cfg); self.assertEqual(self.get("claude/settings.json"), once)
+        # the wrapped status line still prints the old one, and records the session
+        cmd = json.loads(once)["statusLine"]["command"].replace("python3", f"'{sys.executable}'", 1)
+        out = subprocess.run(cmd, shell=True, capture_output=True, text=True, input=json.dumps({"session_id": "abc", "cost": {"total_cost_usd": 1.5}}))
+        self.assertEqual(out.stdout, "lama"); self.assertEqual(len(os.listdir(os.path.join(self.rani, "data", "usage"))), 1)
+        self.put("herdr app/mods/rani/jsconfig.json", "{}")  # Herdr writes this one
+        self.install("--uninstall")
+        self.assertEqual(json.loads(self.get("claude/settings.json")), {"model": "opus", "statusLine": {"type": "command", "command": "printf 'lama'"}})
+        self.assertFalse(os.path.exists(os.path.join(self.herdr, "mods", "rani"))); self.assertFalse(os.path.exists(os.path.join(self.herdr, "mods", "rani-side")))
+        self.assertEqual(self.get("herdr app/mods/sheet-side/main.js"), shipped)
+        self.assertTrue(os.path.exists(os.path.join(self.rani, "config.json")))
+
+    def test_edited_file_is_backed_up_on_update(self):
+        self.install(); self.put("rani ku/CLAUDE.md", "aturanku")
+        self.install()
+        self.assertIn("aturanku", [open(f).read() for f in self.files() if "/backups/" in f])
+
+
+class Adapter(Base):
+    def setUp(self):
+        super().setUp(); self.install()
+        self.bin = self.put("mm-cli", FAKE.replace("{py}", sys.executable)); os.chmod(self.bin, 0o755)
+
+    def mm(self, mentions=(), dm=None):
+        post = lambda i, user, at, text: {"id": i, "userId": user, "createAt": at, "deleteAt": 0, "type": "", "message": text}
+        self.put("mm.json", json.dumps({"whoami": {"id": "me", "username": "saya"}, "user": {"username": "budi"}, "mentions": {"mentions": list(mentions)},
+                 "unread": {"channels": [{"channelId": "ch", "displayName": "Tim", "type": "P", "mentionCount": 1}] + ([{"channelId": "dm1", "displayName": "x", "type": "D", "mentionCount": 1}] if dm and dm[-1][0] != "me" else [])},
+                 "read": {"dm1": {"messages": [post(str(i), u, at, m) for i, (u, at, m) in enumerate(dm or [])]}}}))
+
+    def inbox(self): return list(json.loads(self.get("rani ku/data/inbox.json"))["items"].values())
+    def mention(self, at=1000, replied=False, text="@saya **bisa** cek?"): return {"id": f"p{at}", "rootId": "root", "channelId": "ch", "username": "ani", "message": text, "createAt": at, "hasReplied": replied}
+
+    def test_off_by_default(self):
+        self.assertIn("nonaktif", self.rani_py("adapter", "list")); self.rani_py("adapter", "refresh")
+        self.assertFalse(os.path.exists(os.path.join(self.rani, "data", "inbox.json")))
+        self.rani_py("snapshot"); self.assertEqual(json.loads(self.get("rani ku/data/snapshot.json"))["adapters"][0]["enabled"], False)
+
+    def test_flow(self):
+        self.rani_py("adapter", "enable", "mattermost", "--set", f"command='{self.bin}'", "--set", "url=https://chat.test")
+        self.assertTrue(self.rani_py("adapter", "check", "mattermost", ok=False).startswith("Belum siap: mattermost whoami"))
+        self.mm([self.mention()], [("me", 1, "halo"), ("u1", 2000, "jadi kapan?")])
+        self.assertIn("saya", self.rani_py("adapter", "check", "mattermost"))
+        self.rani_py("adapter", "refresh"); self.rani_py("adapter", "refresh")
+        a, d = self.inbox()
+        self.assertEqual((a["title"], a["source"], a["links"][0]["url"]), ("ani: bisa cek?", "Mattermost · Tim", "https://chat.test/_redirect/pl/p1000"))
+        self.assertEqual((d["title"], d["ask"], d["status"]), ("budi: jadi kapan?", "jadi kapan?", "open"))
+        # both answered in Mattermost
+        self.mm([self.mention(replied=True)], [("u1", 2000, "jadi kapan?"), ("me", 3000, "besok")])
+        self.rani_py("adapter", "refresh"); self.assertEqual([i["status"] for i in self.inbox()], ["done", "done"])
+        # a newer mention reopens; detaching closes; attaching again brings it back
+        self.mm([self.mention(5000, text="lagi")]); self.rani_py("adapter", "refresh"); self.assertEqual(self.inbox()[0]["status"], "open")
+        self.rani_py("adapter", "disable", "mattermost"); self.assertEqual(self.inbox()[0]["status"], "dropped")
+        self.rani_py("adapter", "enable", "mattermost"); self.rani_py("adapter", "refresh"); self.assertEqual(self.inbox()[0]["status"], "open")
+        self.assertEqual(len(self.inbox()), 2)
+
+    def test_dropped_stays_dropped_and_errors_are_kept(self):
+        self.rani_py("adapter", "enable", "mattermost", "--set", f"command='{self.bin}'")
+        self.mm([self.mention()]); self.rani_py("adapter", "refresh"); self.rani_py("inbox", "drop", "i1"); self.rani_py("adapter", "refresh")
+        self.assertEqual(self.inbox()[0]["status"], "dropped")
+        self.put("mm.json", "rusak"); self.assertIn("mattermost unread", self.rani_py("adapter", "refresh", ok=False)); self.assertIn("mattermost unread", self.rani_py("adapter", "list"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,12 @@
+{
+  "boss": "Bos",
+  "coordinator": "rani",
+  "space": "kerja",
+  "max_workers": 5,
+  "repo_roots": [
+    "~/code"
+  ],
+  "github": false,
+  "gitlab_hosts": [],
+  "adapters": {}
+}

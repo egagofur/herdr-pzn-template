@@ -1,0 +1,8 @@
+__pycache__/
+.DS_Store
+config.json
+worker-settings.json
+data/
+herdr/mods/rani/local.js
+jsconfig.json
+gpui-kit.d.ts

@@ -1,0 +1,12 @@
+{
+  "title": "Mattermost",
+  "description": "Mention dan DM yang belum dibalas masuk ke Inbox. Butuh CLI mattermost-agent (https://github.com/egagofur/Mattermost-Agent) yang sudah login.",
+  "defaults": {
+    "enabled": false,
+    "command": "mattermost",
+    "url": "",
+    "since": "24h",
+    "minutes": 10,
+    "ignore_users": []
+  }
+}

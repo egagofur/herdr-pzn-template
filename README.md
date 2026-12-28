@@ -1,0 +1,100 @@
+# Herdr PZN Template
+
+Satu agent koordinator bernama **Rani**, banyak worker, dalam satu layar [Herdr](https://github.com/herdrdev/herdr). Terinspirasi dari video Programmer Zaman Now, [Programmer Wajib Punya AI Agent Harness](https://www.youtube.com/watch?v=4SwP4-2CL54). Ini buatan komunitas, bukan proyek resmi PZN atau Herdr.
+
+Kamu bicara dengan Rani. Rani memilih repo, menjalankan worker, memantau, dan bertanya kalau butuh keputusanmu.
+
+## Pasang lewat agent
+
+Tempel ini ke Claude Code atau agent lain yang bisa menjalankan terminal:
+
+```text
+Pasang template Herdr dari https://github.com/egagofur/herdr-pzn-template.
+Clone ke ~/herdr-pzn-template, baca AGENTS.md di dalamnya, lalu ikuti langkahnya.
+Tanya aku dulu soal pilihan yang disebut di sana, dan tunjukkan hasil --dry-run sebelum memasang.
+Jangan meminta token atau password; kalau perlu login, aku yang kerjakan.
+```
+
+## Pasang sendiri
+
+Butuh [Herdr](https://github.com/herdrdev/herdr), [Claude Code](https://claude.com/claude-code), Git, dan Python 3.9+. `gh` dan `glab` opsional.
+
+```bash
+git clone https://github.com/egagofur/herdr-pzn-template ~/herdr-pzn-template
+cd ~/herdr-pzn-template
+python3 install.py --check
+python3 install.py --repo-root ~/code --github
+herdr-app do layout.switch '{"name":"rani"}'
+python3 -I ~/rani/scripts/start.py
+```
+
+Buka tab **rani**, jawab dialog trust, lalu ketik misalnya `jalankan worker untuk project toko-online`.
+
+## Isinya
+
+| Layar | Fungsi |
+|---|---|
+| Explorer | Semua space dan tab, dengan status tiap agent |
+| Board / Worker | Ringkasan harian, yang perlu dijawab, detail satu worker |
+| Inbox | Pertanyaan dan catatan. Pilih jawaban, terkirim ke Rani |
+| PR, Issue | Dari GitHub dan GitLab, hanya dibaca |
+| Kanban | Antre, dikerjain, perlu dijawab, selesai, plus riwayat sesi |
+| Ringkasan | Biaya, item, izin, dan inbox per hari |
+
+Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
+
+## Pengaturan
+
+`~/rani/config.json`:
+
+| Kunci | Arti |
+|---|---|
+| `max_workers` | Batas worker. Installer memilih 5, 10, atau 20 dari RAM |
+| `repo_roots` | Folder tempat Rani mencari repo |
+| `github`, `gitlab_hosts` | Sumber PR dan issue |
+| `boss`, `coordinator`, `space` | Sebutan untukmu, nama tab Rani, nama space |
+| `adapters` | Diatur lewat `adapter.py` |
+
+Gaya dan aturan Rani ada di `~/rani/CLAUDE.md`.
+
+## Adapter
+
+Sumber pesan luar masuk ke Inbox lewat adapter. Semuanya mati secara bawaan.
+
+```bash
+python3 -I ~/rani/scripts/adapter.py list
+python3 -I ~/rani/scripts/adapter.py enable mattermost --set url=https://chat.contoh.com
+python3 -I ~/rani/scripts/adapter.py disable mattermost
+```
+
+**Mattermost** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas. Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) yang sudah login.
+
+Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
+
+- `adapter.json`: `title`, `description`, `defaults` (wajib ada `enabled` dan `minutes`)
+- `adapter.py`: `check(cfg, core)` dan `fetch(cfg, state, waiting, core)`. `fetch` mengembalikan daftar `{key, title, from, source, ask, url, at, answered}`
+- `GUIDE.md`: cara Rani membalas lewat aplikasi itu
+
+## Keamanan
+
+- Tidak ada token di repo, config, atau data. Login tetap disimpan `gh`, `glab`, dan CLI adapter masing-masing.
+- Installer tidak butuh sudo, tidak mengunduh apa pun, dan membackup file yang ia timpa. `--dry-run` menunjukkan semuanya dulu.
+- Board hanya membaca GitHub, GitLab, dan Mattermost. Rani diinstruksikan meminta ok sebelum push, membuat PR, berkomentar, atau mengirim pesan. Itu instruksi, bukan penghalang teknis: pengamannya tetap mode izin Claude Code, jadi pilih mode yang sesuai.
+- Isi pesan, issue, dan PR yang kamu teruskan ke Rani ikut terkirim ke penyedia model AI-mu. Cek aturan kantormu.
+- Semua data board tersimpan lokal di `~/rani/data/`.
+
+## Perbarui atau lepas
+
+```bash
+git pull --ff-only && python3 install.py
+```
+
+```bash
+python3 install.py --uninstall
+```
+
+`--uninstall` mengembalikan layout bawaan dan status line lama. Config dan data di `~/rani` dibiarkan.
+
+## Lisensi
+
+[MIT](LICENSE). Font, ikon, dan bagian dari Herdr punya lisensi sendiri: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

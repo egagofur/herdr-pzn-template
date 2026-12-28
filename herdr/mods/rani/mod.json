@@ -1,0 +1,35 @@
+{
+ "place": "none",
+ "palette": [
+  {
+   "title": "Inbox",
+   "command": "rani.inbox",
+   "group": "Rani"
+  },
+  {
+   "title": "Catat ke Inbox",
+   "command": "rani.capture",
+   "group": "Rani"
+  },
+  {
+   "title": "PR",
+   "command": "rani.prs",
+   "group": "Rani"
+  },
+  {
+   "title": "Issue",
+   "command": "rani.issues",
+   "group": "Rani"
+  },
+  {
+   "title": "Kanban",
+   "command": "rani.kanban",
+   "group": "Rani"
+  },
+  {
+   "title": "Ringkasan",
+   "command": "rani.summary",
+   "group": "Rani"
+  }
+ ]
+}

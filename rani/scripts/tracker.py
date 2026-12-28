@@ -1,0 +1,117 @@
+"""Tracker: satu item per pekerjaan worker."""
+import argparse, glob, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core
+
+EMPTY = {"items": {}}
+STATUS = ["queued", "working", "needs_decision", "done", "dropped"]
+
+
+def get(store, id):
+    if id not in store["items"]:
+        raise SystemExit(f"Item {id} tidak ada")
+    return store["items"][id]
+
+
+def transcript(session):
+    hits = glob.glob(os.path.expanduser(f"~/.claude/projects/*/{session}.jsonl"))
+    return hits[0] if hits else None
+
+
+def talk(file, limit=8):
+    """Last texts said in a session, oldest first."""
+    out = []
+    size = os.path.getsize(file)
+    with open(file, "rb") as f:
+        f.seek(max(0, size - 1_500_000))
+        lines = f.read().decode("utf-8", "replace").splitlines()
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("type") not in ("user", "assistant") or d.get("isMeta") or d.get("isSidechain"):
+            continue
+        c = d.get("message", {}).get("content")
+        text = c if isinstance(c, str) else "\n".join(b.get("text", "") for b in c or [] if b.get("type") == "text")
+        if text.strip() and not text.lstrip().startswith("<"):
+            out.append({"who": "worker" if d["type"] == "assistant" else "masuk", "at": d.get("timestamp"), "text": text.strip()[:1200]})
+        if len(out) >= limit:
+            break
+    return out[::-1]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(dest="cmd", required=True)
+    s.add_parser("list")
+    s.add_parser("show").add_argument("id")
+    s.add_parser("session", help="detail sesi worker (JSON)").add_argument("id")
+    a = s.add_parser("add"); a.add_argument("id"); a.add_argument("title"); a.add_argument("--repo", default="")
+    for name in ("progress", "set"):
+        a = s.add_parser(name); a.add_argument("id")
+        if name == "progress": a.add_argument("text")
+        a.add_argument("--phase", choices=["build", "ship"])
+        a.add_argument("--next"); a.add_argument("--report"); a.add_argument("--decision")
+        a.add_argument("--status", choices=STATUS); a.add_argument("--title"); a.add_argument("--ref", help="mis. #123 atau !45")
+    a = s.add_parser("send", help="kirim pesan Bos soal item ini ke Rani"); a.add_argument("id"); a.add_argument("text")
+    a = p.parse_args()
+
+    if a.cmd == "list":
+        for it in core.read("tracker.json", EMPTY)["items"].values():
+            if it["status"] not in ("done", "dropped"):
+                print(it["id"], it["status"], it["phase"], it["title"], "next: " + it.get("next", ""), sep=" | ")
+        return
+    if a.cmd in ("show", "session", "send"):
+        it = get(core.read("tracker.json", EMPTY), a.id)
+        w = it.get("worker") or {}
+    if a.cmd == "show":
+        print(json.dumps(it, ensure_ascii=False, indent=1)); return
+    if a.cmd == "session":
+        f = transcript(w.get("session", "")) if w else None
+        print(json.dumps({"transcript": {"path": f, "size": os.path.getsize(f), "mtime": os.path.getmtime(f)} if f else None,
+                          "talk": talk(f) if f else [], "worktree_exists": bool(w) and os.path.isdir(w.get("worktree", ""))}, ensure_ascii=False))
+        return
+    if a.cmd == "send":
+        out = [f"[Kanban {a.id}] {a.text}", f"Item: {it['title']} | status {it['status']}, fase {it['phase']} | worker {w.get('name', '-')} (terminal {w.get('terminal', '-')})"]
+        if w: out.append(f"Sesi worker: uuid {w['session']} · branch {w['branch']} (dari {w['base']}) · worktree {w['worktree']}")
+        if it.get("next"): out.append("Terakhir: " + it["next"])
+        if it.get("decision"): out.append("Keputusan yang ditunggu: " + it["decision"])
+        out += [f"Detail lengkap: python3 -I scripts/tracker.py show {a.id}", core.NOTE]
+        core.to_coordinator("\n".join(out))
+        with core.edit("tracker.json", EMPTY) as store:
+            core.log(get(store, a.id), "sent", "dikirim ke Rani: " + core.short(a.text, 160))
+        return
+
+    with core.edit("tracker.json", EMPTY) as store:
+        if a.cmd == "add":
+            if a.id in store["items"]:
+                raise SystemExit(f"Item {a.id} sudah ada")
+            it = store["items"][a.id] = {"id": a.id, "title": a.title, "repo": a.repo, "status": "queued", "phase": "build",
+                                         "next": "", "decision": "", "report": "", "created": core.now()}
+            core.log(it, "added", a.title)
+        else:
+            it = get(store, a.id)
+            changed = []
+            for k in ("phase", "next", "status", "title", "ref"):
+                v = getattr(a, k)
+                if v is not None: it[k] = v; changed.append(f"{k}={v}")
+            if a.decision is not None:
+                it["decision"] = a.decision
+                it["status"] = "needs_decision" if a.decision else "working"
+                changed.append("decision=" + a.decision)
+            elif it["status"] != "needs_decision":
+                it["decision"] = ""
+            if it["status"] in ("done", "dropped"): it["closed_at"] = core.now()
+            if a.cmd == "progress":
+                core.log(it, "progress", a.text + (f" ({', '.join(changed)})" if changed else ""))
+            elif changed:
+                core.log(it, "set", ", ".join(changed))
+            if a.report is not None:
+                it["report"], it["report_at"] = a.report, core.now()
+                core.log(it, "report", a.report)
+    print(a.id, it["status"])
+
+
+if __name__ == "__main__":
+    main()

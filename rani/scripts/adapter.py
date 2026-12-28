@@ -1,0 +1,135 @@
+"""Adapter: sumber pesan luar yang masuk ke Inbox. Tiap adapter satu folder di adapters/, bisa dilepas pasang."""
+import argparse, datetime, importlib.util, json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core
+
+DIR = os.path.join(core.ROOT, "adapters")
+EMPTY = {"next": 1, "items": {}}
+
+
+def names():
+    return sorted(n for n in os.listdir(DIR) if os.path.exists(os.path.join(DIR, n, "adapter.json"))) if os.path.isdir(DIR) else []
+
+
+def meta(name):
+    if name not in names(): raise SystemExit(f"Adapter {name} tidak ada. Yang tersedia: {', '.join(names()) or '-'}")
+    with open(os.path.join(DIR, name, "adapter.json"), encoding="utf-8") as f: return json.load(f)
+
+
+def settings(name):
+    return {**meta(name)["defaults"], **core.load_config()["adapters"].get(name, {})}
+
+
+def module(name):
+    spec = importlib.util.spec_from_file_location("adapter_" + name, os.path.join(DIR, name, "adapter.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def status():
+    runs = core.read("adapters.json", {})
+    return [{"name": n, "title": meta(n)["title"], "enabled": bool(settings(n).get("enabled")), "minutes": settings(n)["minutes"],
+             **{k: runs.get(n, {}).get(k) for k in ("at", "tried", "error")}} for n in names()]
+
+
+def configure(name, enabled, pairs=()):
+    known = {**meta(name)["defaults"]}
+    try:
+        with open(core.CONFIG, encoding="utf-8") as f: cfg = json.load(f)
+    except FileNotFoundError: cfg = {}
+    mine = cfg.setdefault("adapters", {}).setdefault(name, {})
+    for p in pairs:
+        k, sep, v = p.partition("=")
+        if not sep or k not in known: raise SystemExit(f"--set {p}: pakai salah satu dari {', '.join(known)}")
+        if isinstance(known[k], list): v = [x.strip() for x in v.split(",") if x.strip()]
+        elif isinstance(known[k], int): v = int(v)
+        mine[k] = v
+    mine["enabled"] = enabled
+    tmp = core.CONFIG + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, core.CONFIG)
+
+
+def merge(name, title, rows):
+    """Put fetched rows in the Inbox: new ones are added, answered ones closed, newer messages reopen an item."""
+    made = closed = 0
+    with core.edit("inbox.json", EMPTY) as store:
+        mine = {i["ext"]: i for i in store["items"].values() if i.get("ext", "").startswith(name + ":")}
+        for x in rows:
+            ext = f"{name}:{x['key']}"
+            it = mine.get(ext)
+            if x["answered"]:
+                if it and it["status"] == "open":
+                    it["status"], it["closed_at"] = "done", core.now(); core.log(it, "done", f"sudah dibalas di {title}"); closed += 1
+                continue
+            fresh = {"from": x["from"], "source": x["source"], "ask": x["ask"], "ext_at": x["at"],
+                     "links": [{"label": f"Buka di {title}", "url": x["url"]}] if x.get("url") else []}
+            if not it:
+                id = f"i{store['next']}"; store["next"] += 1
+                it = store["items"][id] = {"id": id, "ext": ext, "title": x["title"], "type": "reply", "urgency": "normal", "context": "", "related": "",
+                                           "options": ["a: Rani cari konteksnya, lalu siapkan draf balasan (belum dikirim)", "b: Rani jelaskan dulu maksud dan konteksnya", "c: Nggak perlu dibalas, tutup"],
+                                           "status": "open", "now": "", "now_at": None, "sent_at": None,
+                                           "created": datetime.datetime.fromtimestamp(x["at"]).astimezone().isoformat(timespec="seconds"), **fresh}
+                core.log(it, "added", "masuk dari " + title); made += 1
+            elif x["at"] > it.get("ext_at", 0) or it.get("detached"):
+                it.update(fresh, title=x["title"], status="open", now="Ada pesan baru", now_at=core.now())
+                it.pop("closed_at", None); it.pop("detached", None)
+                core.log(it, "updated", "pesan baru dari " + x["from"]); made += 1
+    return made, closed
+
+
+def refresh(name):
+    cfg, m = settings(name), meta(name)
+    state = core.read("adapters.json", {}).get(name, {}).get("state", {})
+    items = core.read("inbox.json", EMPTY)["items"].values()
+    waiting = [i["ext"].split(":", 1)[1] for i in items if i["status"] == "open" and i.get("ext", "").startswith(name + ":")]
+    error, count = None, (0, 0)
+    try: count = merge(name, m["title"], module(name).fetch(cfg, state, waiting, core))
+    except Exception as e: error = core.short(str(e), 200) or type(e).__name__
+    with core.edit("adapters.json", {}) as runs:
+        run = runs.setdefault(name, {})
+        run.update(tried=core.now(), error=error)
+        if not error: run.update(at=run["tried"], state=state)
+    print(json.dumps({"adapter": name, "baru": count[0], "ditutup": count[1], "error": error}, ensure_ascii=False))
+    return error
+
+
+def detach(name):
+    with core.edit("inbox.json", EMPTY) as store:
+        for it in store["items"].values():
+            if it["status"] == "open" and it.get("ext", "").startswith(name + ":"):
+                it.update(status="dropped", closed_at=core.now(), detached=True); core.log(it, "dropped", "adapter dilepas")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(dest="cmd", required=True)
+    s.add_parser("list"); s.add_parser("guide", help="cara Rani memakai adapter yang aktif")
+    a = s.add_parser("refresh"); a.add_argument("name", nargs="?"); a.add_argument("--due", action="store_true", help="hanya yang sudah waktunya")
+    a = s.add_parser("enable"); a.add_argument("name"); a.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    for c in ("disable", "check"): s.add_parser(c).add_argument("name")
+    a = p.parse_args()
+    if a.cmd == "list":
+        for x in status(): print(x["name"], "aktif" if x["enabled"] else "nonaktif", x["error"] or x["at"] or "belum pernah diambil", sep=" | ")
+    elif a.cmd == "guide":
+        on = [x["name"] for x in status() if x["enabled"]]
+        for n in on:
+            with open(os.path.join(DIR, n, "GUIDE.md"), encoding="utf-8") as f: print(f.read())
+        if not on: print("Tidak ada adapter yang aktif.")
+    elif a.cmd == "refresh":
+        now, bad = time.time(), []
+        for x in status():
+            if a.name and x["name"] != a.name or not x["enabled"]: continue
+            if a.due and x["tried"] and now - datetime.datetime.fromisoformat(x["tried"]).timestamp() < x["minutes"] * 60: continue
+            err = refresh(x["name"])
+            if err: bad.append(f"{x['title']}: {err}")
+        if bad: raise SystemExit("; ".join(bad))
+    elif a.cmd == "check":
+        try: print(module(a.name).check(settings(a.name), core))
+        except Exception as e: raise SystemExit("Belum siap: " + str(e))
+    elif a.cmd == "enable": configure(a.name, True, a.set); print(a.name, "aktif")
+    else: configure(a.name, False); detach(a.name); print(a.name, "dilepas; item Inbox-nya ditutup, konfigurasinya tetap tersimpan")
+
+
+if __name__ == "__main__":
+    main()
