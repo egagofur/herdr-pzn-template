@@ -28,7 +28,7 @@ class Base(unittest.TestCase):
 
     def run_py(self, *args, ok=True, stdin=None):
         r = subprocess.run([sys.executable, *args], capture_output=True, text=True, env=self.env, input=stdin)
-        self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
+        if ok is not None: self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
         return r.stdout + r.stderr
 
     def install(self, *args): return self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--rani-home", self.rani, *args)
@@ -66,6 +66,24 @@ class Install(Base):
         self.assertFalse(os.path.exists(os.path.join(self.herdr, "mods", "rani"))); self.assertFalse(os.path.exists(os.path.join(self.herdr, "mods", "rani-side")))
         self.assertEqual(self.get("herdr app/mods/sheet-side/main.js"), shipped)
         self.assertTrue(os.path.exists(os.path.join(self.rani, "config.json")))
+
+    def test_demo_only_touches_its_own_rows(self):
+        self.install(); self.rani_py("inbox", "add", "punyaku"); self.rani_py("tracker", "add", "asli", "Asli")
+        before = [json.loads(self.get(f"rani ku/data/{n}.json")) for n in ("inbox", "tracker")]
+        for _ in range(2): self.rani_py("demo", "on")
+        self.rani_py("snapshot"); snap = json.loads(self.get("rani ku/data/snapshot.json"))
+        self.assertEqual((len(snap["inbox"]), len(snap["items"])), (4, 5)); self.assertIn("punyaku", self.rani_py("inbox", "list"))
+        self.rani_py("demo", "off"); self.assertEqual(before, [json.loads(self.get(f"rani ku/data/{n}.json")) for n in ("inbox", "tracker")])
+
+    def test_doctor(self):
+        self.assertIn("PERLU template terpasang", self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=False))
+        self.install("--repo-root", self.tmp); before = [(f, os.path.getmtime(f)) for f in self.files()]
+        doctor = lambda: self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=None)
+        out = doctor(); self.assertEqual(before, [(f, os.path.getmtime(f)) for f in self.files() if "__pycache__" not in f])
+        for line in ("file lengkap", "sama dengan versi", "folder repo", "pengaman aksi keluar bekerja"): self.assertIn("ok    " + line, out)
+        self.put("rani ku/CLAUDE.md", "aturanku"); os.remove(os.path.join(self.rani, "scripts", "guard.py"))
+        out = doctor(); self.assertIn("PERLU file lengkap", out); self.assertIn("PERLU pengaman", out); self.assertIn("CLAUDE.md", out)
+        self.put("rani ku/config.json", "{rusak"); self.assertIn("PERLU config.json terbaca", doctor())
 
     def test_edited_file_is_backed_up_on_update(self):
         self.install(); self.put("rani ku/CLAUDE.md", "aturanku")

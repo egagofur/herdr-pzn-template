@@ -1,5 +1,7 @@
 # Herdr PZN Template
 
+[English](README.en.md)
+
 ![Mockup template: Explorer, chat dengan Rani, dan Board, dengan data contoh](docs/mockup.png)
 
 Satu agent koordinator bernama **Rani**, banyak worker, dalam satu layar [Herdr](https://github.com/herdrdev/herdr). Terinspirasi dari video Programmer Zaman Now, [Programmer Wajib Punya AI Agent Harness](https://www.youtube.com/watch?v=4SwP4-2CL54). Ini buatan komunitas, bukan proyek resmi PZN atau Herdr.
@@ -32,6 +34,24 @@ python3 -I ~/rani/scripts/start.py
 
 Buka tab **rani**, jawab dialog trust, lalu ketik misalnya `jalankan worker untuk project toko-online`.
 
+Belum ada kerjaan? Isi Inbox dan Kanban dengan contoh dulu, lalu hapus lagi:
+
+```bash
+python3 -I ~/rani/scripts/demo.py on
+```
+
+```bash
+python3 -I ~/rani/scripts/demo.py off
+```
+
+## Kalau ada masalah
+
+```bash
+python3 install.py --doctor
+```
+
+Perintah ini memeriksa program, file yang terpasang, config, pengaman, login, dan Herdr, lalu menulis saran untuk tiap masalah. Tidak ada yang diubah.
+
 ## Isinya
 
 | Layar | Fungsi |
@@ -45,8 +65,9 @@ Buka tab **rani**, jawab dialog trust, lalu ketik misalnya `jalankan worker untu
 
 Layar PR menampilkan status CI, konflik, dan review dari GitHub dan GitLab. Filter PERLU DIPERBAIKI berisi PR-mu yang CI-nya gagal, konflik, atau diminta berubah. Tombol MINTA RANI PERBAIKI mengirim pesan ke Rani beserta nama cek yang gagal; tombol ini tidak push apa pun. Tanda "?" berarti statusnya belum diketahui, bukan lulus.
 
-Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
 Tiap worker adalah sesi agent sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
+
+Worktree yang sudah selesai bisa dibersihkan satu per satu: `python3 -I ~/rani/scripts/cleanup.py list` menampilkan ukuran dan alasannya, `cleanup.py remove <item>` menghapus satu. Rani menawarkannya setelah PR di-merge dan selalu bertanya dulu. Penghapusan ditolak kalau sesinya masih jalan, ada perubahan atau commit yang belum di-push, stash, atau file seperti `.env`. Branch lokal hanya ikut dihapus kalau terbukti sudah di-merge.
 
 ## Agent worker
 
@@ -60,9 +81,9 @@ Rani selalu Claude Code. Worker bawaannya juga Claude Code, tapi bisa agent lain
 
 Agent lain bisa ditambah di `agents` pada config, misalnya `"codex": {"argv": ["codex"]}`. Isian yang tersedia: `{tab}`, `{session}`, `{settings}`, `{worktree}`, `{item}`. Agent tambahan tidak punya pengaman dari template ini; yang berlaku hanya izin bawaannya.
 
-Memakai agent lain berarti kode project itu ikut terkirim ke penyedianya.
+Droid menampilkan dialog trust di tab worker untuk tiap worktree baru; jawab dulu supaya tugasnya mulai.
 
-Worktree yang sudah selesai bisa dibersihkan satu per satu: `python3 -I ~/rani/scripts/cleanup.py list` menampilkan ukuran dan alasannya, `cleanup.py remove <item>` menghapus satu. Rani menawarkannya setelah PR di-merge dan selalu bertanya dulu. Penghapusan ditolak kalau sesinya masih jalan, ada perubahan atau commit yang belum di-push, stash, atau file seperti `.env`. Branch lokal hanya ikut dihapus kalau terbukti sudah di-merge.
+Memakai agent lain berarti kode project itu ikut terkirim ke penyedianya.
 
 ## Pengaturan
 
@@ -93,10 +114,9 @@ python3 -I ~/rani/scripts/adapter.py disable mattermost
 
 **Mattermost** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas. Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) yang sudah login.
 
-PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM, kecuali [notifikasi](#notifikasi) dinyalakan. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
 **Slack** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas di thread atau DM itu. Butuh app internal Slack buatanmu sendiri dengan scope baca; tokennya disimpan di Keychain atau secret-tool, bukan di config. Caranya di [GUIDE.md](rani/adapters/slack/GUIDE.md). Belum diuji dengan workspace sungguhan.
 
-PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
+PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM, kecuali [notifikasi](#notifikasi) dinyalakan. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
 
 Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
 
@@ -124,8 +144,8 @@ python3 -I ~/rani/scripts/notify.py disable
 
 - Tidak ada token di repo, config, atau data. Login tetap disimpan `gh`, `glab`, dan CLI adapter masing-masing.
 - Installer tidak butuh sudo, tidak mengunduh apa pun, dan membackup file yang ia timpa. `--dry-run` menunjukkan semuanya dulu.
-- Board hanya membaca GitHub, GitLab, dan Mattermost. Aksi keluar oleh Rani dan worker ditahan [pengaman](#pengaman-aksi-keluar).
-- Board hanya membaca GitHub, GitLab, Mattermost, dan Slack. Token Slack diambil dari `token_command` tiap kali jalan dan tidak disimpan. Rani diinstruksikan meminta ok sebelum push, membuat PR, berkomentar, atau mengirim pesan. Itu instruksi, bukan penghalang teknis: pengamannya tetap mode izin Claude Code, jadi pilih mode yang sesuai.
+- Board hanya membaca GitHub, GitLab, Mattermost, dan Slack. Token Slack diambil lewat `token_command` tiap kali jalan dan tidak disimpan.
+- Aksi keluar oleh Rani dan worker ditahan [pengaman](#pengaman-aksi-keluar).
 - Isi pesan, issue, dan PR yang kamu teruskan ke Rani ikut terkirim ke penyedia model AI-mu. Cek aturan kantormu.
 - Semua data board tersimpan lokal di `~/rani/data/`.
 

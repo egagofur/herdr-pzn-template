@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pasang, perbarui, cek, atau lepas template Rani untuk Herdr. Hanya pustaka standar Python; tidak butuh sudo dan tidak mengunduh apa pun."""
+"""Pasang, perbarui, periksa, atau lepas template Rani untuk Herdr. Hanya pustaka standar Python; tidak butuh sudo dan tidak mengunduh apa pun."""
 import argparse, datetime, hashlib, json, os, re, shlex, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +91,46 @@ def check(home):
     return ok
 
 
+def doctor(home, state):
+    """Look at an existing install and say what to do about each problem. Changes nothing."""
+    rows = []
+    def add(ok, text, fix=""): rows.append(ok); print(f"{'ok   ' if ok else 'PERLU'} {text}" + (f"\n      -> {fix}" if fix and not ok else ""))
+    def run(*cmd, **k):
+        try: return subprocess.run(cmd, capture_output=True, text=True, timeout=30, **k)
+        except (OSError, subprocess.TimeoutExpired) as e: return subprocess.CompletedProcess(cmd, 1, "", str(e))
+    add(check(home), "program yang dibutuhkan", "pasang yang bertanda KURANG di atas")
+    add(bool(state), "template terpasang", "jalankan python3 install.py")
+    if not state: return False
+    rani, known = state["rani_home"], state["files"]
+    gone = [f for f in known if not os.path.exists(f)]
+    mine = [f for f in known if os.path.exists(f) and sha(read(f)) != known[f]]
+    want = plan(home, rani)
+    old = [f for f, b in want.items() if known.get(f) != sha(b)]
+    add(not gone, f"file lengkap ({len(known)})", f"{len(gone)} hilang, mis. {gone[0] if gone else ''}. Jalankan python3 install.py")
+    add(not old, "sama dengan versi di folder ini", "ada pembaruan atau Herdr berubah. Jalankan python3 install.py")
+    if mine: print(f"-     {len(mine)} file kamu ubah sendiri; install berikutnya membackupnya dulu: " + ", ".join(os.path.relpath(f, rani if f.startswith(rani + os.sep) else home) for f in mine[:5]))
+    try: cfg = {**json.loads(want[os.path.join(rani, "config.example.json")]), **load(os.path.join(rani, "config.json"), {})}
+    except ValueError as e: add(False, "config.json terbaca", f"perbaiki JSON-nya: {e}"); return False
+    lost = [r for r in cfg["repo_roots"] if not os.path.isdir(full(r))]
+    add(not lost, "folder repo di config ada", f"tidak ada: {', '.join(lost)}. Ubah repo_roots di {rani}/config.json")
+    # The guard is what holds pushes and messages, so try it for real, exactly as Claude Code would.
+    hook = json.loads(want[os.path.join(rani, "rani-settings.json")])["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    ask = lambda command: run("/bin/sh", "-c", hook, input=json.dumps({"tool_name": "Bash", "cwd": rani, "tool_input": {"command": command}}))
+    add('"ask"' in ask("git push origin main").stdout and not ask("git status").stdout, "pengaman aksi keluar bekerja", "jalankan python3 install.py; tanpa ini Rani dan worker tidak bisa menjalankan perintah")
+    app = find("herdr-app")
+    if app and home == full("~/.config/herdr-app"):
+        r = run(app, "check", os.path.join(home, "mods", "rani")); add(r.returncode == 0, "mod Rani lolos cek Herdr", (r.stdout + r.stderr).strip()[:300])
+        r = run(app, "status")
+        try: errors = json.loads(r.stdout).get("errors")
+        except ValueError: add(False, "Herdr berjalan", "buka aplikasi Herdr")
+        else: add(not errors, "Herdr tanpa error", str(errors)[:300] + ". Coba: herdr-app do app.restart")
+    if cfg["github"]: add(run("gh", "auth", "status", "--hostname", "github.com").returncode == 0, "login GitHub", "gh auth login")
+    for host in cfg["gitlab_hosts"]: add(run("glab", "auth", "status", "--hostname", host).returncode == 0, f"login {host}", f"glab auth login --hostname {host}")
+    for name, a in cfg["adapters"].items():
+        if a.get("enabled"): r = run(sys.executable, "-I", os.path.join(rani, "scripts", "adapter.py"), "check", name); add(r.returncode == 0, f"adapter {name}", (r.stdout + r.stderr).strip()[:300])
+    return all(rows)
+
+
 def statusline(rani, state, on):
     path = full(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR", "~/.claude"), "settings.json"))
     cfg = load(path, {})
@@ -122,6 +162,7 @@ def main():
     p.add_argument("--gitlab-host", action="append", help="mis. gitlab.com; boleh berulang, lewat glab")
     p.add_argument("--statusline", action="store_true", help="catat biaya dan limit Claude lewat status line (mengubah ~/.claude/settings.json)")
     p.add_argument("--check", action="store_true", help="cek kebutuhan saja")
+    p.add_argument("--doctor", action="store_true", help="periksa hasil pasang dan beri saran, tanpa mengubah apa pun")
     p.add_argument("--dry-run", action="store_true", help="tampilkan yang akan berubah, tanpa menulis")
     p.add_argument("--uninstall", action="store_true")
     a = p.parse_args()
@@ -130,6 +171,7 @@ def main():
 
     record = os.path.join(home, "rani-install.json")
     state = load(record, {})
+    if a.doctor: raise SystemExit(0 if doctor(home, state) else 1)
     rani = full(a.rani_home or state.get("rani_home") or "~/rani")
     if state and rani != state["rani_home"]: raise SystemExit(f"Sudah terpasang di {state['rani_home']}. Jalankan --uninstall dulu untuk pindah folder.")
     if a.uninstall and not state: raise SystemExit("Belum terpasang.")

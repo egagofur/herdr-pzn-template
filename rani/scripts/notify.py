@@ -145,7 +145,7 @@ def enable(minutes, hours):
     os.makedirs(os.path.dirname(PLIST), exist_ok=True)
     with open(PLIST, "wb") as f:
         plistlib.dump({"Label": LABEL, "ProgramArguments": [shutil.which("python3") or sys.executable, "-I", os.path.join(core.ROOT, "scripts", "notify.py"), "run"],
-                       "StartInterval": cfg["minutes"] * 60, "RunAtLoad": True, "ProcessType": "Background", "Nice": 10,
+                       "StartInterval": cfg["minutes"] * 60, "RunAtLoad": True, "Nice": 10,  # not ProcessType Background: that slows adapters which start a browser until they time out
                        "EnvironmentVariables": {"PATH": os.pathsep.join(d for d in dirs if os.path.isabs(d) and os.path.isdir(d)), "LANG": "en_US.UTF-8"}}, f)
     r = core.sh(["launchctl", "bootstrap", DOMAIN, PLIST])
     if r.returncode:
