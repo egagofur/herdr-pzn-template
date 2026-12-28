@@ -11,7 +11,9 @@ def data(n, d):
     except FileNotFoundError: return d
 if os.path.exists(home + "/fail-" + name): sys.exit(name + " rusak")
 if name == "hc": print(json.dumps({"terminals": data("hc.json", [])}))
-elif name == "gh": time.sleep(data("slow.json", 0)); print(json.dumps({"data": {"nodes": [None]}} if "graphql" in args else data("gh.json", []) if "--review-requested=@me" in args else []))
+elif name == "gh":
+    while os.path.exists(os.path.join(home, "hold")): time.sleep(0.05)
+    print(json.dumps({"data": {"nodes": [None]}} if "graphql" in args else data("gh.json", []) if "--review-requested=@me" in args else []))
 elif name == "mm": print(json.dumps(data("mm.json", {})[args[1]]))
 elif name == "launchctl":
     flag = home + "/loaded"
@@ -119,10 +121,10 @@ class Notify(Base):
         self.run_job(); n = len(self.calls("gh")), len(self.calls("mm"))
         self.run_job(stale=False); self.rani_py("forge", "refresh", "--due", "5"); self.rani_py("adapter", "refresh", "--due")
         self.assertEqual((len(self.calls("gh")), len(self.calls("mm"))), n)
-        self.put("slow.json", "2")
+        self.put("hold", "")
         board = subprocess.Popen([sys.executable, "-I", os.path.join(self.rani, "scripts", "forge.py"), "refresh"], env=self.env, stdout=subprocess.DEVNULL)
         while len(self.calls("gh")) < n[0] + 4: time.sleep(0.02)
-        self.run_job(); self.assertIsNone(board.poll()); self.assertEqual(board.wait(), 0)
+        self.run_job(); self.assertIsNone(board.poll()); os.remove(os.path.join(self.tmp, "hold")); self.assertEqual(board.wait(), 0)
         self.assertEqual((len(self.calls("gh")), len(self.calls("mm"))), (n[0] + 4, n[1]))
 
     @unittest.skipUnless(sys.platform == "darwin", "launchd")
