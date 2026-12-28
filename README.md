@@ -85,13 +85,31 @@ Droid menampilkan dialog trust di tab worker untuk tiap worktree baru; jawab dul
 
 Memakai agent lain berarti kode project itu ikut terkirim ke penyedianya.
 
+## Mode laptop
+
+Yang rakus RAM biasanya bukan agent-nya, tapi server MCP yang ikut dinyalakan tiap sesi. Di satu Mac 8 GB dengan sekitar 10 server MCP, satu sesi Claude Code memakai sekitar 880 MB; tanpa MCP sekitar 90 MB. Karena itu ada dua mode, dipilih otomatis dari RAM:
+
+| Mode | Untuk RAM | Worker | Server MCP | Cek PR, issue, pesan |
+|---|---|---|---|---|
+| **Programmer Gaji UMR** | di bawah 16 GB | 3 | Mati | tiap 15 menit |
+| **Orang Have** | 16 GB ke atas | 5 (10 mulai 30 GB) | Nyala | tiap 5 menit |
+
+Ganti lewat tombol MODE LAPTOP di Board, atau:
+
+```bash
+python3 -I ~/rani/scripts/laptop.py set programmer-gaji-umr
+```
+
+Pilihan lain: `orang-have` dan `auto`. Mode berlaku untuk sesi yang dibuka sesudahnya. MCP hanya dimatikan untuk Rani dan worker Claude dari template ini, bukan untuk Claude Code yang kamu buka sendiri. Kalau satu tugas butuh MCP, misalnya Figma, minta Rani menjalankan workernya dengan MCP (`worker.py start --mcp`).
+
 ## Pengaturan
 
 `~/rani/config.json`:
 
 | Kunci | Arti |
 |---|---|
-| `max_workers` | Batas worker. Installer memilih 5, 10, atau 20 dari RAM |
+| `laptop` | [Mode laptop](#mode-laptop): `auto`, `programmer-gaji-umr`, atau `orang-have` |
+| `max_workers` | Batas worker. Kosong (`null`) = ikut mode laptop |
 | `agent`, `agents` | Agent worker bawaan dan perintah tiap agent |
 | `repo_roots` | Folder tempat Rani mencari repo |
 | `github`, `gitlab_hosts` | Sumber PR dan issue |

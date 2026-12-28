@@ -2,7 +2,7 @@
 import { ROOT } from "./local.js"; // written by install.py
 import { agents, exec, home, notify, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
 
-const EMPTY = { config: { boss: "Bos", coordinator: "rani", space: "kerja", max_workers: 5 }, inbox: [], inbox_closed: [], items: [], stats: {}, usage: {}, izin: [], sent: {}, adapters: [], forge: { daily: {}, repos: [], errors: {} } };
+const EMPTY = { config: { boss: "Bos", coordinator: "rani", space: "kerja", max_workers: 3, laptop: "auto", mode: { id: "programmer-gaji-umr", poll: 15 } }, inbox: [], inbox_closed: [], items: [], stats: {}, usage: {}, izin: [], sent: {}, adapters: [], forge: { daily: {}, repos: [], errors: {} } };
 // Module state is shared by all copies of this mod; setShared("rani.rev") redraws them.
 export const store = { snap: EMPTY, forge: { prs: [], issues: [], errors: {} }, busy: false, size: { width: 1200, height: 760 }, open: null };
 const bump = () => setShared("rani.rev", Date.now());
@@ -30,7 +30,7 @@ export async function loadForge() {
   bump();
 }
 
-export const autoMinutes = () => shared("rani.auto") ?? 5;
+export const autoMinutes = () => shared("rani.auto") ?? store.snap.config.mode.poll;
 export const refreshForge = () => pullForge([]);
 // With --due the script skips when another fetch runs or the data is fresh: the notify job (scripts/notify.py) fetches too.
 async function pullForge(due) {

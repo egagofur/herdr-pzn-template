@@ -92,6 +92,8 @@ def start(a):
     words = dict(boss=boss, rani=rani, branch=branch, outbound=OUTBOUND, done=DONE)
     brief = BRIEF.format(id=a.id, root=core.ROOT, task=task, rules=RULES[hold or "own"].format(**words), report=(SEND if agent == "claude" else TRACK).format(**words), **words)
     run = agents.command(agent, argv, tab=tab, session=session, settings=agents.settings(agent, a.id), worktree=tree, item=a.id)
+    mcp = a.mcp or core.CFG["mode"]["mcp"]
+    if agent == "claude" and not mcp: run.append("--strict-mcp-config")
     app("tab.new", {"name": tab, "space": space, "folder": tree, "focus": False, "argv": run, "task": brief})
     term = None
     for _ in range(30):
@@ -139,6 +141,7 @@ def main():
     s = p.add_subparsers(dest="cmd", required=True)
     a = s.add_parser("start"); a.add_argument("id"); a.add_argument("--repo", required=True); a.add_argument("--title", required=True)
     a.add_argument("--task", help="brief lengkap; kosong = worker siaga"); a.add_argument("--base")
+    a.add_argument("--mcp", action="store_true", help="nyalakan server MCP walau mode laptop mematikannya")
     a.add_argument("--agent", help="dari config `agents`: " + ", ".join(core.CFG["agents"]))
     s.add_parser("stop").add_argument("id")
     s.add_parser("list"); s.add_parser("repos")

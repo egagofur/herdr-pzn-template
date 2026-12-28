@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, run, spaces, theme } from "herdr";
-import { ago, agentOf, copy, dayKey, decisions, greeting, itemOf, live, liveCount, money, openItems, refreshForge, reload, stamp, store, tabOf, tilde } from "./data.js";
+import { act, ago, agentOf, copy, dayKey, decisions, greeting, itemOf, live, liveCount, money, openItems, refreshForge, reload, stamp, store, tabOf, tilde } from "./data.js";
 import { C, MONO, bar, btn, chip, heading, history, label, mono, next, phase, rich, slab, status, stop, icon } from "./ui.js";
 import { open, openSession } from "./frame.js";
 
@@ -41,7 +41,7 @@ export class PanelView {
   }
   boardView(item) {
     const t = theme(), s = store.snap, f = s.forge, today = s.stats[dayKey(new Date())] ?? {}, asks = decisions(), n = s.inbox.length;
-    const max = s.config.max_workers, count = liveCount(), rani = (today.cost ?? 0) - openItems().reduce((a, i) => a + (i.usage?.today ?? 0), 0);
+    const mode = s.config.mode, max = s.config.max_workers, count = liveCount(), rani = (today.cost ?? 0) - openItems().reduce((a, i) => a + (i.usage?.today ?? 0), 0);
     const box = (color, name, big, rows, on) => slab(color, v_flex().p(9).gap(4).child(label(name)).child(div().text_size(18).font_bold().text_color(color).child(String(big))).children(rows), { off: 3, id: `box-${name}`, on }).flex_1().min_w(0);
     const line = (a, b, strong) => h_flex().w_full().justify_between().child(mono(a, 9.5).text_color(strong ? t.foreground : t.muted)).child(mono(b, 9.5).text_color(strong ? t.foreground : t.muted));
     const doing = openItems().filter(i => i.status === "working"), queued = openItems().filter(i => i.status === "queued");
@@ -70,6 +70,9 @@ export class PanelView {
             .children(limits.length ? limits.map(([k, v]) => h_flex().w_full().gap(8).items_center().child(mono(names[k] ?? k.replaceAll("_", " "), 9.5).w(48).flex_none().text_color(t.muted)).child(div().flex_1().child(bar(v.used_percentage / 100, v.used_percentage > 80 ? C.red : C.green)))
               .child(mono(`${Math.round(v.used_percentage)}%`, 9.5).w(30).text_right())) : [mono("Muncul setelah Claude menjawab sekali.", 9.5).text_color(t.muted)])), { off: 5, border: C.white, id: "hero" }))
         .child(h_flex().w_full().mt(10).px(9).py(7).gap(6).border(1.5).border_color(C.grey).child(mono(`IZIN ${openItems().filter(i => live(i) === "blocked").length}`, 10).font_bold()).child(mono(`HARI INI ${izin} (HOOK)`, 9.5).text_color(t.muted)))
+        .child(v_flex().w_full().mt(8).px(9).py(8).gap(7).border(1.5).border_color(C.grey)
+          .child(h_flex().w_full().gap(6).items_center().child(mono("MODE LAPTOP", 10).font_bold()).child(mono(`${mode.ram ? `RAM ${mode.ram} GB · ` : ""}MCP ${mode.mcp ? "nyala" : "mati"} · cek ${mode.poll} mnt`, 9.5).text_color(t.muted)))
+          .child(h_flex().w_full().flex_wrap().gap(5).children([["auto", "OTOMATIS"], ["programmer-gaji-umr", "PROGRAMMER GAJI UMR"], ["orang-have", "ORANG HAVE"]].map(([id, name]) => btn(`mode-${id}`, name, (_e, cx) => cx.spawn(() => act("laptop", ["set", id], "Mode laptop diganti. Berlaku untuk sesi baru")), { solid: s.config.laptop === id ? C.lime : null, color: s.config.laptop === "auto" && mode.id === id ? C.lime : null, small: true })))))
         .when(asks.length > 0, el => el.child(heading("01", "PERLU DIJAWAB {pickaxe}", C.lime)).child(cards(asks)))
         .child(heading("02", "DIKERJAIN {wind}", C.purple, chip(doing.length, C.purple, true))).child(doing.length ? cards(doing) : mono("Belum ada worker. Minta Rani jalankan satu.", 10.5).text_color(t.muted))
         .when(queued.length > 0, el => el.child(heading("03", "ANTRE", C.cyan)).child(cards(queued)))];

@@ -5,7 +5,7 @@ import core
 
 INBOX = [
     ("decision", "today", "Tanggal rilis fitur kupon?", "Pilih tanggalnya supaya tim bisa siap-siap.", ["a: Kamis, sesudah uji coba", "b: Senin depan"]),
-    ("review", "normal", "Teks halaman bantuan sudah siap dibaca", "Baca sebentar, lalu setujui atau beri catatan.", []),
+    ("review", "normal", "Teks halaman bantuan sudah siap dibaca", "##### **Halaman bantuan versi 2**\n\nBaca sebentar, lalu setujui atau beri catatan.\n\n| Bagian | Status |\n|---|---|\n| Pembayaran | **Selesai** |\n| Pengiriman | Perlu dicek |\n\n[Lihat drafnya](https://example.com)", []),
     ("todo", "normal", "Perpanjang domain toko-online", "Jatuh tempo bulan depan.", []),
 ]
 ITEMS = [

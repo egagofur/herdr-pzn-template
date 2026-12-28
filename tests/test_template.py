@@ -83,9 +83,20 @@ class Install(Base):
         self.assertEqual(status("--status", "dropped", "--decision", ""), "dropped")
         self.assertEqual(status("--decision", ""), "dropped")
 
+    def test_laptop_mode(self):
+        self.install(); cfg = lambda: json.loads(self.get("rani ku/config.json"))
+        self.assertEqual((cfg()["laptop"], cfg()["max_workers"]), ("auto", None))
+        self.assertIn("dipilih dari RAM", self.rani_py("laptop", "status"))
+        self.assertIn("Programmer Gaji UMR (dipilih manual", self.rani_py("laptop", "set", "programmer-gaji-umr")); self.rani_py("snapshot")
+        snap = json.loads(self.get("rani ku/data/snapshot.json"))["config"]
+        self.assertEqual((snap["max_workers"], snap["mode"]["mcp"], snap["mode"]["poll"], snap["notify"]["minutes"]), (3, False, 15, 15))
+        self.install("--laptop", "orang-have"); self.rani_py("snapshot"); snap = json.loads(self.get("rani ku/data/snapshot.json"))["config"]
+        self.assertTrue(snap["mode"]["mcp"]); self.assertGreaterEqual(snap["max_workers"], 5)
+        self.put("rani ku/config.json", json.dumps({"max_workers": 7})); self.install(); self.assertEqual((cfg()["laptop"], cfg()["max_workers"]), ("auto", 7))
+
     def test_doctor(self):
         self.assertIn("PERLU template terpasang", self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=False))
-        self.install("--repo-root", self.tmp); before = [(f, os.path.getmtime(f)) for f in self.files()]
+        self.install("--repo-root", self.tmp); before = [(f, os.path.getmtime(f)) for f in self.files() if "__pycache__" not in f]
         doctor = lambda: self.run_py(os.path.join(ROOT, "install.py"), "--herdr-home", self.herdr, "--doctor", ok=None)
         out = doctor(); self.assertEqual(before, [(f, os.path.getmtime(f)) for f in self.files() if "__pycache__" not in f])
         for line in ("file lengkap", "sama dengan versi", "folder repo", "pengaman aksi keluar bekerja"): self.assertIn("ok    " + line, out)

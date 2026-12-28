@@ -15,7 +15,7 @@ else: print(json.dumps({"terminals": [{"address": "t0", "state": "live", "where"
 
 class Agents(Base):
     def setUp(self):
-        super().setUp(); self.install()
+        super().setUp(); self.install(); self.rani_py("laptop", "set", "orang-have")
         for name in ("herdr-app", "hc", "claude", "droid", "agy"):
             os.chmod(self.put(".local/bin/" + name, FAKE.replace("{py}", sys.executable)), 0o755)
         self.repo = os.path.join(self.tmp, "repo")
@@ -31,6 +31,13 @@ class Agents(Base):
         self.assertEqual(t["argv"], ["claude", "--name", "w-a", "--session-id", w["session"], "--settings", os.path.join(self.rani, "worker-settings.json")])
         self.assertIn("SendMessage", t["task"]); self.assertIn("cek {repo}", t["task"]); self.assertIn("git push -u origin feature/a", t["task"]); self.assertNotIn("{boss}", t["task"])
         self.rani_py("tracker", "progress", "a", "x", "--report", "beres"); self.assertFalse(os.path.exists(os.path.join(self.tmp, "sent.txt")))
+
+    def test_light_mode_skips_mcp_servers(self):
+        self.rani_py("laptop", "set", "programmer-gaji-umr")
+        self.start("a"); self.assertEqual(self.tab()["argv"][-1], "--strict-mcp-config")
+        self.start("b", "--mcp"); self.assertNotIn("--strict-mcp-config", self.tab()["argv"])
+        self.start("c", "--agent", "droid"); self.assertNotIn("--strict-mcp-config", self.tab()["argv"])
+        self.assertIn("Batas 3 worker penuh", self.start("d", ok=False))
 
     def test_droid(self):
         self.start("b", "--agent", "droid"); t, w = self.tab(), self.item("b")["worker"]

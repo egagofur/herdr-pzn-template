@@ -60,6 +60,13 @@ Each worker is its own agent session in its own git worktree, on branch `feature
 
 Workers run Claude Code by default. Factory's Droid and the Antigravity CLI also work, per task or as the default in `~/rani/config.json`. Using another agent sends that project's code to its provider.
 
+**Laptop modes.** Agents are light; the MCP servers each session starts are not. On one 8 GB Mac with about 10 MCP servers, a Claude Code session took about 880 MB, and about 90 MB without them. The mode is picked from your RAM, and you can change it on the Board or with `laptop.py set <mode>`:
+
+| Mode | RAM | Workers | MCP servers | Checks for updates |
+|---|---|---|---|---|
+| `programmer-gaji-umr` ("minimum-wage programmer") | under 16 GB | 3 | off | every 15 minutes |
+| `orang-have` ("the well-off") | 16 GB and up | 5, or 10 from 30 GB | on | every 5 minutes |
+
 **Optional, all off by default:** message adapters for Mattermost and Slack that put unanswered mentions and DMs in the Inbox (Slack hasn't been tested with a real workspace), and background notifications on macOS.
 
 ## Safety

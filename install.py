@@ -69,7 +69,8 @@ def plan(home, rani):
     return files
 
 
-def workers():
+def old_workers():
+    """The worker limit that installs before laptop modes picked by themselves."""
     try: gb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
     except (ValueError, OSError): return 5
     return 5 if gb < 12 else 10 if gb < 30 else 20
@@ -162,6 +163,7 @@ def main():
     p.add_argument("--gitlab-host", action="append", help="mis. gitlab.com; boleh berulang, lewat glab")
     p.add_argument("--statusline", action="store_true", help="catat biaya dan limit Claude lewat status line (mengubah ~/.claude/settings.json)")
     p.add_argument("--check", action="store_true", help="cek kebutuhan saja")
+    p.add_argument("--laptop", choices=["auto", "orang-have", "programmer-gaji-umr"], help="mode RAM; auto = dari RAM komputer")
     p.add_argument("--doctor", action="store_true", help="periksa hasil pasang dan beri saran, tanpa mengubah apa pun")
     p.add_argument("--dry-run", action="store_true", help="tampilkan yang akan berubah, tanpa menulis")
     p.add_argument("--uninstall", action="store_true")
@@ -212,7 +214,9 @@ def main():
     cfg = load(path, None)
     if cfg is None:
         cfg = json.loads(want[os.path.join(rani, "config.example.json")])
-        cfg.update(max_workers=workers())
+    elif "laptop" not in cfg and cfg.get("max_workers") == old_workers(): cfg["max_workers"] = None  # was not the user's choice
+    cfg.setdefault("laptop", "auto")
+    if a.laptop: cfg.update(laptop=a.laptop, max_workers=None)
     if a.repo_root: cfg["repo_roots"] = a.repo_root
     if a.max_workers: cfg["max_workers"] = a.max_workers
     if a.github is not None: cfg["github"] = a.github
@@ -222,7 +226,8 @@ def main():
     state.update(rani_home=rani, files={f: sha(b) for f, b in want.items()})
     if a.statusline: statusline(rani, state, True)
     save(record, dump(state))
-    print(f"Terpasang. Rani: {rani} · {len(write)} file ditulis · maks {cfg['max_workers']} worker")
+    print(f"Terpasang. Rani: {rani} · {len(write)} file ditulis")
+    print(subprocess.run([sys.executable, "-I", os.path.join(rani, "scripts", "laptop.py"), "status"], capture_output=True, text=True).stdout.strip())
 
 
 main()
