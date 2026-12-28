@@ -6,7 +6,7 @@ import core
 name = core.CFG["coordinator"]
 if core.find_terminal(name):
     print("Rani sudah jalan"); raise SystemExit
-argv = ["claude", "--name", name]
+argv = ["claude", "--name", name, "--settings", os.path.join(core.ROOT, "rani-settings.json")]
 spaces = json.loads(core.sh([core.binary("herdr-app"), "ls"]).stdout).get("spaces", [])
 space = next((s["id"] for s in spaces if s.get("name") == core.CFG["space"]), None)
 cmd, args = ("tab.new", {"space": space, "name": name}) if space else ("space.new", {"name": core.CFG["space"], "tab": name})

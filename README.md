@@ -55,6 +55,7 @@ Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.cl
 | `repo_roots` | Folder tempat Rani mencari repo |
 | `github`, `gitlab_hosts` | Sumber PR dan issue |
 | `boss`, `coordinator`, `space` | Sebutan untukmu, nama tab Rani, nama space |
+| `local_mcp` | Server MCP yang hanya bekerja di komputer ini, jadi tidak ditahan pengaman |
 | `adapters` | Diatur lewat `adapter.py` |
 
 Gaya dan aturan Rani ada di `~/rani/CLAUDE.md`.
@@ -83,9 +84,22 @@ Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
 
 - Tidak ada token di repo, config, atau data. Login tetap disimpan `gh`, `glab`, dan CLI adapter masing-masing.
 - Installer tidak butuh sudo, tidak mengunduh apa pun, dan membackup file yang ia timpa. `--dry-run` menunjukkan semuanya dulu.
-- Board hanya membaca GitHub, GitLab, dan Mattermost. Rani diinstruksikan meminta ok sebelum push, membuat PR, berkomentar, atau mengirim pesan. Itu instruksi, bukan penghalang teknis: pengamannya tetap mode izin Claude Code, jadi pilih mode yang sesuai.
+- Board hanya membaca GitHub, GitLab, dan Mattermost. Aksi keluar oleh Rani dan worker ditahan [pengaman](#pengaman-aksi-keluar).
 - Isi pesan, issue, dan PR yang kamu teruskan ke Rani ikut terkirim ke penyedia model AI-mu. Cek aturan kantormu.
 - Semua data board tersimpan lokal di `~/rani/data/`.
+
+### Pengaman aksi keluar
+
+Sebelum Rani atau worker menjalankan perintah shell atau tool MCP, sebuah hook (`~/rani/scripts/guard.py`) memeriksanya. Aksi yang sampai ke luar komputermu memunculkan konfirmasi di tab-nya, juga saat Claude Code memakai auto mode:
+
+- push, PR/MR, merge, komentar, issue, rilis, dan perubahan lain lewat `git`, `gh`, atau `glab`
+- publish paket, push image, deploy, `ssh`, dan kirim file ke komputer lain
+- kirim pesan, dan request yang membawa data ke server selain localhost
+- tool MCP yang bukan tool baca, kecuali server di `local_mcp`
+
+Satu pengecualian: worker boleh push biasa ke branch-nya sendiri dari worktree-nya sendiri. Force push, hapus branch, dan push ke branch lain tetap ditahan. Kalau hook-nya gagal berjalan, aksinya ditolak.
+
+**Batasnya.** Ini pagar untuk agent yang keliru, bukan sandbox. Yang tidak tertangkap: program yang menyembunyikan aksinya (misalnya skrip yang memanggil API sendiri), klik di browser, agent lain yang dijalankan dari dalam sesi, dan sesi Claude yang kamu buka sendiri di luar template. Migrasi database juga belum ditahan; Rani hanya diinstruksikan bertanya. Untuk branch penting, tetap pakai branch protection di GitHub atau GitLab.
 
 ## Perbarui atau lepas
 

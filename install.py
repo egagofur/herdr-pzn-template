@@ -44,12 +44,16 @@ def tree(src, dst):
 def plan(home, rani):
     """Every managed file and its content."""
     files = tree(os.path.join(HERE, "rani"), rani)
-    for local in ("config.json", "worker-settings.json"): files.pop(os.path.join(rani, local), None)
+    for local in ("config.json", "worker-settings.json", "rani-settings.json"): files.pop(os.path.join(rani, local), None)
     files = {p: b for p, b in files.items() if not p.startswith(os.path.join(rani, "data") + os.sep)}
     files.update(tree(os.path.join(HERE, "herdr", "mods", "rani"), os.path.join(home, "mods", "rani")))
     files[os.path.join(home, "mods", "rani", "local.js")] = f"// Written by install.py: Rani's folder on this computer.\nexport const ROOT = {json.dumps(rani, ensure_ascii=False)};\n".encode()
-    hook = f"python3 -I {shlex.quote(os.path.join(rani, 'scripts', 'izin.py'))}"
-    files[os.path.join(rani, "worker-settings.json")] = dump({"hooks": {"PermissionRequest": [{"hooks": [{"type": "command", "command": hook, "timeout": 5}]}]}})
+    script = lambda name: f"python3 -I {shlex.quote(os.path.join(rani, 'scripts', name))}"
+    hook = lambda command, seconds, **match: [{**match, "hooks": [{"type": "command", "command": command, "timeout": seconds}]}]
+    # Only exit code 2 blocks a call, so any failure to start the guard is turned into one.
+    guard = hook(script("guard.py") + " || exit 2", 30, matcher="Bash|Monitor|PowerShell|mcp__.*")
+    files[os.path.join(rani, "rani-settings.json")] = dump({"hooks": {"PreToolUse": guard}})
+    files[os.path.join(rani, "worker-settings.json")] = dump({"hooks": {"PreToolUse": guard, "PermissionRequest": hook(script("izin.py"), 5)}})
     layout = read(os.path.join(HERE, "herdr", "layouts", "rani.json")).decode()
     for src, dst in SKIN.items():
         folder = os.path.join(home, "mods", src)
