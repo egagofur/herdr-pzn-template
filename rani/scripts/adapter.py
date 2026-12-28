@@ -66,7 +66,7 @@ def merge(name, title, rows):
             if not it:
                 id = f"i{store['next']}"; store["next"] += 1
                 it = store["items"][id] = {"id": id, "ext": ext, "title": x["title"], "type": "reply", "urgency": "normal", "context": "", "related": "",
-                                           "options": ["a: Rani cari konteksnya, lalu siapkan draf balasan (belum dikirim)", "b: Rani jelaskan dulu maksud dan konteksnya", "c: Nggak perlu dibalas, tutup"],
+                                           "options": [f"a: {core.CFG['name']} cari konteksnya, lalu siapkan draf balasan (belum dikirim)", f"b: {core.CFG['name']} jelaskan dulu maksud dan konteksnya", "c: Nggak perlu dibalas, tutup"],
                                            "status": "open", "now": "", "now_at": None, "sent_at": None,
                                            "created": datetime.datetime.fromtimestamp(x["at"]).astimezone().isoformat(timespec="seconds"), **fresh}
                 core.log(it, "added", "masuk dari " + title); made += 1

@@ -13,7 +13,7 @@ export class TabsView {
     if (checking()) return;
     poll(cx);
     // `rani.inbox`, `rani.prs`, ... from the palette, keys.json or `herdr-app do`.
-    cx.spawn(async cx => { for (;;) { const c = await nextCommand(); if (c === "capture") open("capture", {}, { width: 480, height: 178 }); else if (c === "session") { const it = itemOf(spaces().find(s => s.active)?.tabs.find(x => x.active)?.name ?? ""); if (it) openSession(it.id); } else if (["inbox", "prs", "issues", "kanban", "summary"].includes(c)) open(c); cx.notify(); } });
+    cx.spawn(async cx => { for (;;) { const c = await nextCommand(); if (c === "capture") open("capture", {}, { width: 480, height: 178 }); else if (c === "name") open("name", {}, { width: 420, height: 150 }); else if (c === "session") { const it = itemOf(spaces().find(s => s.active)?.tabs.find(x => x.active)?.name ?? ""); if (it) openSession(it.id); } else if (["inbox", "prs", "issues", "kanban", "summary"].includes(c)) open(c); cx.notify(); } });
   }
 
   nav(id, name, glyph, on, active, badge) {

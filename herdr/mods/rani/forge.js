@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, TextView } from "gpui-base";
 import { setShared, theme } from "herdr";
-import { act, ago, autoMinutes, openUrl, refreshForge, script, stamp, store } from "./data.js";
+import { act, ago, autoMinutes, openUrl, refreshForge, script, stamp, store, who } from "./data.js";
 import { C, Composer, btn, chip, heading, icon, label, linkRow, mono, rich, slab, stat } from "./ui.js";
 import { empty, sheet, split } from "./frame.js";
 
@@ -30,7 +30,7 @@ export class ForgeView {
     this.kind = p.view; this.pr = this.kind === "prs"; this.filter = FILTERS[this.kind][0][0]; this.max = PAGE; this.notes = {}; this.checks = {};
     this.search = InputState.new({ placeholder: "Cari judul, repo#nomor, label, orang…" });
     this.search.on("change", (_e, cx) => { this.max = PAGE; cx.notify(); });
-    this.composer = new Composer(`Tulis ke Rani soal ${this.pr ? "PR" : "issue"} ini… (Enter kirim, Shift+Enter baris baru)`, text => act("forge", ["send", this.now?.id ?? "", text], "Terkirim ke Rani"));
+    this.composer = new Composer(`Tulis ke ${who()} soal ${this.pr ? "PR" : "issue"} ini… (Enter kirim, Shift+Enter baris baru)`, text => act("forge", ["send", this.now?.id ?? "", text], `Terkirim ke ${who()}`));
   }
   rows() {
     const q = this.search.value().toLowerCase(), test = FILTERS[this.kind].find(f => f[0] === this.filter)[2];
@@ -58,7 +58,7 @@ export class ForgeView {
     if (this.sending) return;
     if (this.armed !== x.id) { this.armed = x.id; cx.notify(); return; }
     this.sending = true; cx.notify();
-    cx.spawn(async cx => { await act("forge", ["send", x.id, `Tolong perbaiki PR ini: ${problems(x).join(", ")}.`], "Terkirim ke Rani"); this.sending = false; this.armed = null; cx.notify(); });
+    cx.spawn(async cx => { await act("forge", ["send", x.id, `Tolong perbaiki PR ini: ${problems(x).join(", ")}.`], `Terkirim ke ${who()}`); this.sending = false; this.armed = null; cx.notify(); });
   }
   role(x) { return x.roles.includes("review") ? ["REVIEW", C.cyan] : x.roles.includes("assigned") ? ["DI-ASSIGN", C.lime] : [this.pr ? "PR SAYA" : "BUATAN SAYA", C.purple]; }
   row(x) {
@@ -84,8 +84,8 @@ export class ForgeView {
       .child(heading("01", "LINK")).child(linkRow("link", { label: `${x.key} di ${x.host === "github.com" ? "GitHub" : "GitLab"}`, url: x.url }, () => openUrl(x.url)))
       .child(heading("02", "KOMENTAR TERAKHIR")).children(n.rows?.length ? n.rows.map((c, i) => v_flex().w_full().mb(7).p(9).gap(4).border(1).border_color(C.grey).border_l(4).bg(t.raised).child(mono(`${c.by} · ${stamp(c.at)}`, 9.5).font_bold().text_color(C.cyan)).child(div().w_full().text_size(11.5).line_height("16px").child(c.text))) : [mono(n.error ?? (n.rows ? "Belum ada komentar." : "Mengambil…"), 10).text_color(t.muted)])
       .child(heading("03", "ISI")).child(div().w_full().p(12).border(1.5).border_color(C.grey).text_size(12).child(x.body ? TextView.markdown(`b-${x.id}`, x.body).raw_html(false).selectable(true) : "Tanpa deskripsi.")),
-      v_flex().flex_none().px(20).py(11).gap(8).border_t(1.5).border_color(C.white).child(h_flex().w_full().gap(7).items_center().child(mono(`KIRIM KE RANI · ${x.key.split("/").pop().toUpperCase()}`, 10).font_bold().text_color(C.lime)).child(mono(sent ? `terakhir terkirim ${stamp(sent)}` : "belum pernah dikirim", 10).text_color(t.muted)).child(div().flex_1())
-        .when(this.pr && broken(x), el => el.child(btn("fix", this.armed !== x.id ? "{pickaxe} MINTA RANI PERBAIKI" : this.sending ? "MENGIRIM…" : "KLIK LAGI = KIRIM", (_e, cx) => this.askFix(x, cx), { solid: this.armed === x.id ? C.lime : null, color: C.orange, small: true })))).child(this.composer.render("forge"))];
+      v_flex().flex_none().px(20).py(11).gap(8).border_t(1.5).border_color(C.white).child(h_flex().w_full().gap(7).items_center().child(mono(`KIRIM KE ${who().toUpperCase()} · ${x.key.split("/").pop().toUpperCase()}`, 10).font_bold().text_color(C.lime)).child(mono(sent ? `terakhir terkirim ${stamp(sent)}` : "belum pernah dikirim", 10).text_color(t.muted)).child(div().flex_1())
+        .when(this.pr && broken(x), el => el.child(btn("fix", this.armed !== x.id ? `{pickaxe} MINTA ${who().toUpperCase()} PERBAIKI` : this.sending ? "MENGIRIM…" : "KLIK LAGI = KIRIM", (_e, cx) => this.askFix(x, cx), { solid: this.armed === x.id ? C.lime : null, color: C.orange, small: true })))).child(this.composer.render("forge"))];
   }
   render(cx) {
     const t = theme(), all = store.forge[this.kind], rows = this.rows(), shown = rows.slice(0, this.max), auto = autoMinutes();

@@ -29,7 +29,7 @@ def quiet(hours):
 
 
 def deliver(body):
-    title = core.CFG["coordinator"].capitalize()
+    title = core.CFG["name"]
     r = core.sh(["osascript", *(x for line in SHOW for x in ("-e", line)), "--", title, body] if MAC else ["notify-send", "--", title, body])
     return core.short(r.stderr or "gagal", 200) if r.returncode else None
 

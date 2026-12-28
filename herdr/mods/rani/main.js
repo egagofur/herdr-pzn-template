@@ -4,12 +4,12 @@ import { closeOverlay, props, shared, theme } from "herdr";
 import { store } from "./data.js";
 import { TabsView, SideView } from "./chrome.js";
 import { PanelView } from "./panel.js";
-import { InboxView, CaptureView } from "./inbox.js";
+import { InboxView, CaptureView, NameView } from "./inbox.js";
 import { ForgeView } from "./forge.js";
 import { KanbanView, SessionView } from "./kanban.js";
 import { SummaryView } from "./summary.js";
 
-const VIEWS = { tabs: TabsView, side: SideView, panel: PanelView, inbox: InboxView, capture: CaptureView, prs: ForgeView, issues: ForgeView, kanban: KanbanView, summary: SummaryView, session: SessionView };
+const VIEWS = { tabs: TabsView, side: SideView, panel: PanelView, inbox: InboxView, capture: CaptureView, name: NameView, prs: ForgeView, issues: ForgeView, kanban: KanbanView, summary: SummaryView, session: SessionView };
 
 export default class Rani extends View {
   init(_props, cx) {

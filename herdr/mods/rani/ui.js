@@ -1,4 +1,5 @@
 // The look: square cards with hard offset shadows, mono labels, loud accents.
+import { who } from "./data.js";
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Textarea, TextareaState } from "gpui-base";
 import { theme } from "herdr";
@@ -89,6 +90,6 @@ export class Composer {
     const t = theme();
     return h_flex().w_full().gap(10).items_center()
       .child(Textarea.new(this.input).flex_1().min_w(0).h(50).px(10).py(7).border(1.5).border_color(this.focused ? C.lime : C.grey).bg(t.background).text_size(12.5).text_color(t.foreground))
-      .child(btn(`${id}-send`, this.busy ? "MENGIRIM…" : "KIRIM KE RANI {enter}", (_e, cx) => this.submit(cx), { solid: C.lime }));
+      .child(btn(`${id}-send`, this.busy ? "MENGIRIM…" : `KIRIM KE ${who().toUpperCase()} {enter}`, (_e, cx) => this.submit(cx), { solid: C.lime }));
   }
 }

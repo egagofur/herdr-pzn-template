@@ -102,6 +102,16 @@ python3 -I ~/rani/scripts/laptop.py set programmer-gaji-umr
 
 Pilihan lain: `orang-have` dan `auto`. Mode berlaku untuk sesi yang dibuka sesudahnya. MCP hanya dimatikan untuk Rani dan worker Claude dari template ini, bukan untuk Claude Code yang kamu buka sendiri. Kalau satu tugas butuh MCP, misalnya Figma, minta Rani menjalankan workernya dengan MCP (`worker.py start --mcp`).
 
+## Ganti nama Rani
+
+Klik **GANTI NAMA** di Board (tab Worker), atau:
+
+```bash
+python3 -I ~/rani/scripts/name.py set "Siti"
+```
+
+Tab, sesi yang sedang jalan, tombol, dan pesan ikut nama baru; percakapannya tetap. Tutup worker yang masih jalan dulu, karena mereka mengenal nama lama. Folder `rani` dan perintah `rani.*` tidak berubah.
+
 ## Pengaturan
 
 `~/rani/config.json`:
@@ -113,7 +123,7 @@ Pilihan lain: `orang-have` dan `auto`. Mode berlaku untuk sesi yang dibuka sesud
 | `agent`, `agents` | Agent worker bawaan dan perintah tiap agent |
 | `repo_roots` | Folder tempat Rani mencari repo |
 | `github`, `gitlab_hosts` | Sumber PR dan issue |
-| `boss`, `coordinator`, `space` | Sebutan untukmu, nama tab Rani, nama space |
+| `boss`, `coordinator`, `space` | Sebutan untukmu, nama koordinator (ganti lewat `name.py`), nama space |
 | `local_mcp` | Server MCP yang hanya bekerja di komputer ini, jadi tidak ditahan pengaman |
 | `notify` | Notifikasi; nyalakan lewat `notify.py` |
 | `adapters` | Diatur lewat `adapter.py` |

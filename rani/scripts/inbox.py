@@ -85,7 +85,7 @@ def main():
         with core.edit("inbox.json", EMPTY) as store:
             it = get(store, a.id)
             it["sent_at"] = core.now()
-            core.log(it, "sent", "dikirim ke Rani: " + core.short(head, 160))
+            core.log(it, "sent", f"dikirim ke {core.CFG['name']}: " + core.short(head, 160))
         return
 
     with core.edit("inbox.json", EMPTY) as store:
@@ -94,7 +94,7 @@ def main():
             store["next"] += 1
             it = store["items"][id] = {
                 "id": id, "title": a.title, "type": "todo", "urgency": "normal", "from": core.CFG["coordinator"],
-                "source": "Rani", "ask": "", "context": "", "options": [], "links": [], "related": "",
+                "source": core.CFG["name"], "ask": "", "context": "", "options": [], "links": [], "related": "",
                 "status": "open", "now": "", "now_at": None, "sent_at": None, "created": core.now()}
             if a.cmd == "add":
                 apply(it, a)
@@ -118,9 +118,9 @@ def main():
         core.to_coordinator(f"[Inbox {it['id']}] lengkapi: {a.title}\nDetail lengkap: python3 -I scripts/inbox.py show {it['id']}")
         with core.edit("inbox.json", EMPTY) as store:
             it = get(store, it["id"])
-            it.update(sent_at=core.now(), now="Rani lagi melengkapi", now_at=core.now())
+            it.update(sent_at=core.now(), now=core.CFG["name"] + " lagi melengkapi", now_at=core.now())
             core.log(it, "now", it["now"])
-            core.log(it, "sent", "dikirim ke Rani: lengkapi")
+            core.log(it, "sent", f"dikirim ke {core.CFG['name']}: lengkapi")
 
 
 main()

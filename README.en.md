@@ -60,6 +60,8 @@ Each worker is its own agent session in its own git worktree, on branch `feature
 
 Workers run Claude Code by default. Factory's Droid and the Antigravity CLI also work, per task or as the default in `~/rani/config.json`. Using another agent sends that project's code to its provider.
 
+**Rename Rani.** Click GANTI NAMA on the Board, or run `python3 -I ~/rani/scripts/name.py set "Siti"`. The tab, the running session and all texts follow; close running workers first. The `rani` folder and `rani.*` commands stay.
+
 **Laptop modes.** Agents are light; the MCP servers each session starts are not. On one 8 GB Mac with about 10 MCP servers, a Claude Code session took about 880 MB, and about 90 MB without them. The mode is picked from your RAM, and you can change it on the Board or with `laptop.py set <mode>`:
 
 | Mode | RAM | Workers | MCP servers | Checks for updates |
