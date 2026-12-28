@@ -1,5 +1,7 @@
 # Herdr PZN Template
 
+![Mockup template: Explorer, chat dengan Rani, dan Board, dengan data contoh](docs/mockup.png)
+
 Satu agent koordinator bernama **Rani**, banyak worker, dalam satu layar [Herdr](https://github.com/herdrdev/herdr). Terinspirasi dari video Programmer Zaman Now, [Programmer Wajib Punya AI Agent Harness](https://www.youtube.com/watch?v=4SwP4-2CL54). Ini buatan komunitas, bukan proyek resmi PZN atau Herdr.
 
 Kamu bicara dengan Rani. Rani memilih repo, menjalankan worker, memantau, dan bertanya kalau butuh keputusanmu.
