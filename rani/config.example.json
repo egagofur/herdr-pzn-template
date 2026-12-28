@@ -3,6 +3,12 @@
   "coordinator": "rani",
   "space": "kerja",
   "max_workers": 5,
+  "agent": "claude",
+  "agents": {
+    "claude": { "argv": ["claude", "--name", "{tab}", "--session-id", "{session}", "--settings", "{settings}"] },
+    "droid": { "argv": ["droid", "--auto", "medium", "--settings", "{settings}"] },
+    "agy": { "argv": ["agy", "--mode", "accept-edits", "--settings", "{settings}"] }
+  },
   "repo_roots": [
     "~/code"
   ],

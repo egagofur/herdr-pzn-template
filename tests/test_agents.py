@@ -1,0 +1,73 @@
+import json, os, subprocess, sys, unittest
+from test_template import Base
+
+# One fake for `herdr-app` and `hc`: tab.new is recorded, and then listed as a live terminal.
+FAKE = '''#!{py}
+import json, os, sys
+home, a = os.environ["HOME"], sys.argv[1:]
+f = os.path.join(home, "tabs.json"); tabs = json.load(open(f)) if os.path.exists(f) else []
+if a[0] == "do": tabs.append(json.loads(a[2])); json.dump(tabs, open(f, "w")); print("{}")
+elif a[0] == "send": open(os.path.join(home, "sent.txt"), "a").write(a[1] + "|" + a[2] + "\\n")
+elif os.path.basename(sys.argv[0]) == "herdr-app": print(json.dumps({"spaces": [{"id": "s1", "name": "kerja"}]}))
+else: print(json.dumps({"terminals": [{"address": "t0", "state": "live", "where": "kerja / rani", "cwd": home}] + [{"address": f"t{i+1}", "state": "live", "where": "kerja / " + t["name"], "cwd": t["folder"]} for i, t in enumerate(tabs)]}))
+'''
+
+
+class Agents(Base):
+    def setUp(self):
+        super().setUp(); self.install()
+        for name in ("herdr-app", "hc", "claude", "droid", "agy"):
+            os.chmod(self.put(".local/bin/" + name, FAKE.replace("{py}", sys.executable)), 0o755)
+        self.repo = os.path.join(self.tmp, "repo")
+        for a in (["init", "-q", "-b", "main", self.repo], ["-C", self.repo, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", *a], check=True, env=self.env)
+
+    def start(self, id, *args, **k): return self.rani_py("worker", "start", id, "--repo", self.repo, "--title", id, "--task", "cek {repo}", *args, **k)
+    def tab(self): return json.loads(self.get("tabs.json"))[-1]
+    def item(self, id): return json.loads(self.get("rani ku/data/tracker.json"))["items"][id]
+
+    def test_claude_is_default(self):
+        self.start("a"); t, w = self.tab(), self.item("a")["worker"]
+        self.assertEqual(t["argv"], ["claude", "--name", "w-a", "--session-id", w["session"], "--settings", os.path.join(self.rani, "worker-settings.json")])
+        self.assertIn("SendMessage", t["task"]); self.assertIn("cek {repo}", t["task"]); self.assertIn("git push -u origin feature/a", t["task"]); self.assertNotIn("{boss}", t["task"])
+        self.rani_py("tracker", "progress", "a", "x", "--report", "beres"); self.assertFalse(os.path.exists(os.path.join(self.tmp, "sent.txt")))
+
+    def test_droid(self):
+        self.start("b", "--agent", "droid"); t, w = self.tab(), self.item("b")["worker"]
+        self.assertEqual(t["argv"][:4], ["droid", "--auto", "medium", "--settings"]); self.assertIsNone(w["session"]); self.assertNotIn("SendMessage", t["task"])
+        with open(t["argv"][4]) as f: hooks = json.load(f)["hooks"]
+        pre = hooks["PreToolUse"][0]["hooks"][0]
+        self.assertEqual(pre["onFailure"], "block")
+
+        def run(command, value):
+            r = subprocess.run(command.replace("python3", f"'{sys.executable}'"), shell=True, capture_output=True, text=True, env=self.env, input=json.dumps({"session_id": "d1", "cwd": w["worktree"], **value}))
+            return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout else r.returncode
+        sh = lambda c: run(pre["command"], {"tool_name": "Execute", "tool_input": {"command": c}})
+        self.assertEqual((sh("git push origin main"), sh("gh pr create"), sh("git push -u origin feature/b"), sh("git status")), ("deny", "deny", 0, 0))
+        self.assertEqual((run(pre["command"], {"tool_name": "gmail___send_message"}), run(pre["command"], {"tool_name": "github___list_issues"}), run(pre["command"], {"tool_name": "Read"})), ("deny", 0, 0))
+        # the session hook fills in the session, and its transcript is readable
+        log = self.put("d1.jsonl", json.dumps({"type": "message", "timestamp": "2026-01-01T00:00:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": "halo"}]}}) + "\n")
+        self.assertEqual(run(hooks["SessionStart"][0]["hooks"][0]["command"], {"transcript_path": log}), 0); self.assertEqual(self.item("b")["worker"]["session"], "d1")
+        self.assertEqual(json.loads(self.rani_py("tracker", "session", "b"))["talk"][0], {"who": "worker", "at": "2026-01-01T00:00:00Z", "text": "halo"})
+        # only the worker's own report tells Rani
+        self.rani_py("tracker", "progress", "b", "dari rani", "--report", "x"); self.assertFalse(os.path.exists(os.path.join(self.tmp, "sent.txt")))
+        r = subprocess.run([sys.executable, "-I", os.path.join(self.rani, "scripts", "tracker.py"), "progress", "b", "selesai", "--decision", "pilih a atau b?"], cwd=w["worktree"], env=self.env, capture_output=True, text=True)
+        self.assertIn("Rani sudah diberi tahu", r.stdout); sent = self.get("sent.txt")
+        self.assertTrue(sent.startswith("t0|[Worker b] butuh keputusan")); self.assertIn("pilih a atau b?", sent)
+
+    def test_agy(self):
+        self.start("c", "--agent", "agy"); t = self.tab()
+        with open(t["argv"][4]) as f: rules = json.load(f)["permissions"]
+        self.assertEqual(t["argv"][:4], ["agy", "--mode", "accept-edits", "--settings"]); self.assertIn("command(git push)", rules["ask"]); self.assertFalse(set(rules["ask"]) & set(rules["allow"]))
+        self.assertNotIn("boleh tanpa tanya", t["task"])
+
+    def test_config_agent_and_refusals(self):
+        self.assertIn("tidak dikenal", self.start("d", "--agent", "x", ok=False)); os.remove(os.path.join(self.tmp, ".local/bin/agy"))
+        self.env["PATH"] = "/usr/bin:/bin"
+        self.assertIn("belum terpasang", self.start("d", "--agent", "agy", ok=False)); self.assertFalse(os.path.exists(os.path.join(self.repo, ".claude")))
+        cfg = json.loads(self.get("rani ku/config.json")); cfg.update(agent="lain"); cfg["agents"]["lain"] = {"argv": ["droid", "--di", "{worktree}", "{lain}"]}; self.put("rani ku/config.json", json.dumps(cfg))
+        self.assertIn("tidak ada pengaman", self.start("d")); self.assertEqual(self.tab()["argv"], ["droid", "--di", self.item("d")["worker"]["worktree"], "{lain}"])
+
+
+if __name__ == "__main__":
+    unittest.main()

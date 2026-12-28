@@ -46,6 +46,21 @@ Buka tab **rani**, jawab dialog trust, lalu ketik misalnya `jalankan worker untu
 Layar PR menampilkan status CI, konflik, dan review dari GitHub dan GitLab. Filter PERLU DIPERBAIKI berisi PR-mu yang CI-nya gagal, konflik, atau diminta berubah. Tombol MINTA RANI PERBAIKI mengirim pesan ke Rani beserta nama cek yang gagal; tombol ini tidak push apa pun. Tanda "?" berarti statusnya belum diketahui, bukan lulus.
 
 Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
+Tiap worker adalah sesi agent sendiri di git worktree sendiri (`<repo>/.claude/worktrees/<item>`, branch `feature/<item>`).
+
+## Agent worker
+
+Rani selalu Claude Code. Worker bawaannya juga Claude Code, tapi bisa agent lain per tugas: `jalankan worker droid untuk toko-online`, atau ganti `agent` di config.
+
+| `--agent` | Lapor ke Rani | Aksi keluar | Biaya dan konteks di board |
+|---|---|---|---|
+| `claude` | Langsung | Konfirmasi di tab worker | Ada, dengan `--statusline` |
+| `droid` (Factory) | Lewat tracker | Ditolak; Rani yang menjalankannya setelah kamu setuju | Tidak tersedia |
+| `agy` (Antigravity CLI) | Lewat tracker | Izin bawaan agent: hampir semua perintah ditanya, dan `git push`, `gh`, dan sejenisnya selalu ditanya | Tidak tersedia |
+
+Agent lain bisa ditambah di `agents` pada config, misalnya `"codex": {"argv": ["codex"]}`. Isian yang tersedia: `{tab}`, `{session}`, `{settings}`, `{worktree}`, `{item}`. Agent tambahan tidak punya pengaman dari template ini; yang berlaku hanya izin bawaannya.
+
+Memakai agent lain berarti kode project itu ikut terkirim ke penyedianya.
 
 Worktree yang sudah selesai bisa dibersihkan satu per satu: `python3 -I ~/rani/scripts/cleanup.py list` menampilkan ukuran dan alasannya, `cleanup.py remove <item>` menghapus satu. Rani menawarkannya setelah PR di-merge dan selalu bertanya dulu. Penghapusan ditolak kalau sesinya masih jalan, ada perubahan atau commit yang belum di-push, stash, atau file seperti `.env`. Branch lokal hanya ikut dihapus kalau terbukti sudah di-merge.
 
@@ -56,6 +71,7 @@ Worktree yang sudah selesai bisa dibersihkan satu per satu: `python3 -I ~/rani/s
 | Kunci | Arti |
 |---|---|
 | `max_workers` | Batas worker. Installer memilih 5, 10, atau 20 dari RAM |
+| `agent`, `agents` | Agent worker bawaan dan perintah tiap agent |
 | `repo_roots` | Folder tempat Rani mencari repo |
 | `github`, `gitlab_hosts` | Sumber PR dan issue |
 | `boss`, `coordinator`, `space` | Sebutan untukmu, nama tab Rani, nama space |
