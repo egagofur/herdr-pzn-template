@@ -1,5 +1,5 @@
 """Adapter: sumber pesan luar yang masuk ke Inbox. Tiap adapter satu folder di adapters/, bisa dilepas pasang."""
-import argparse, datetime, importlib.util, json, os, sys, time
+import argparse, datetime, importlib.util, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core
 
@@ -34,20 +34,15 @@ def status():
 
 def configure(name, enabled, pairs=()):
     known = {**meta(name)["defaults"]}
-    try:
-        with open(core.CONFIG, encoding="utf-8") as f: cfg = json.load(f)
-    except FileNotFoundError: cfg = {}
-    mine = cfg.setdefault("adapters", {}).setdefault(name, {})
-    for p in pairs:
-        k, sep, v = p.partition("=")
-        if not sep or k not in known: raise SystemExit(f"--set {p}: pakai salah satu dari {', '.join(known)}")
-        if isinstance(known[k], list): v = [x.strip() for x in v.split(",") if x.strip()]
-        elif isinstance(known[k], int): v = int(v)
-        mine[k] = v
-    mine["enabled"] = enabled
-    tmp = core.CONFIG + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, core.CONFIG)
+    with core.edit_config() as cfg:
+        mine = cfg.setdefault("adapters", {}).setdefault(name, {})
+        for p in pairs:
+            k, sep, v = p.partition("=")
+            if not sep or k not in known: raise SystemExit(f"--set {p}: pakai salah satu dari {', '.join(known)}")
+            if isinstance(known[k], list): v = [x.strip() for x in v.split(",") if x.strip()]
+            elif isinstance(known[k], int): v = int(v)
+            mine[k] = v
+        mine["enabled"] = enabled
 
 
 def merge(name, title, rows):
@@ -117,12 +112,14 @@ def main():
             with open(os.path.join(DIR, n, "GUIDE.md"), encoding="utf-8") as f: print(f.read())
         if not on: print("Tidak ada adapter yang aktif.")
     elif a.cmd == "refresh":
-        now, bad = time.time(), []
-        for x in status():
-            if a.name and x["name"] != a.name or not x["enabled"]: continue
-            if a.due and x["tried"] and now - datetime.datetime.fromisoformat(x["tried"]).timestamp() < x["minutes"] * 60: continue
-            err = refresh(x["name"])
-            if err: bad.append(f"{x['title']}: {err}")
+        bad = []
+        with core.lock("fetch", wait=not a.due) as mine:
+            if not mine: return  # the board or the notify job is fetching right now
+            for x in status():
+                if a.name and x["name"] != a.name or not x["enabled"]: continue
+                if a.due and not core.due(x["tried"], x["minutes"]): continue
+                err = refresh(x["name"])
+                if err: bad.append(f"{x['title']}: {err}")
         if bad: raise SystemExit("; ".join(bad))
     elif a.cmd == "check":
         try: print(module(a.name).check(settings(a.name), core))

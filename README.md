@@ -58,6 +58,7 @@ Tiap worker adalah sesi Claude Code sendiri di git worktree sendiri (`<repo>/.cl
 | `github`, `gitlab_hosts` | Sumber PR dan issue |
 | `boss`, `coordinator`, `space` | Sebutan untukmu, nama tab Rani, nama space |
 | `local_mcp` | Server MCP yang hanya bekerja di komputer ini, jadi tidak ditahan pengaman |
+| `notify` | Notifikasi; nyalakan lewat `notify.py` |
 | `adapters` | Diatur lewat `adapter.py` |
 
 Gaya dan aturan Rani ada di `~/rani/CLAUDE.md`.
@@ -74,13 +75,29 @@ python3 -I ~/rani/scripts/adapter.py disable mattermost
 
 **Mattermost** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas. Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) yang sudah login.
 
-PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
+PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM, kecuali [notifikasi](#notifikasi) dinyalakan. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
 
 Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
 
 - `adapter.json`: `title`, `description`, `defaults` (wajib ada `enabled` dan `minutes`)
 - `adapter.py`: `check(cfg, core)` dan `fetch(cfg, state, waiting, core)`. `fetch` mengembalikan daftar `{key, title, from, source, ask, url, at, answered}`
 - `GUIDE.md`: cara Rani membalas lewat aplikasi itu
+
+## Notifikasi
+
+Opsional dan mati secara bawaan. Memberi tahu kalau ada pesan baru dari adapter, worker yang butuh keputusan atau menunggu izin, dan PR yang menunggu review-mu, juga saat jendela Herdr tertutup.
+
+```bash
+python3 -I ~/rani/scripts/notify.py test
+python3 -I ~/rani/scripts/notify.py enable --minutes 5 --quiet-hours 22:00-07:00
+python3 -I ~/rani/scripts/notify.py status
+python3 -I ~/rani/scripts/notify.py disable
+```
+
+- Satu kejadian, satu notifikasi. Isi pesan dan judul PR tidak ditampilkan.
+- Di macOS ini LaunchAgent yang jalan sebentar lalu selesai. Kalau notifikasi tidak muncul, izinkan Script Editor di System Settings > Notifications.
+- Jalankan `enable` lagi setelah mengubah `minutes` atau memindahkan `gh`, `glab`, atau CLI adapter.
+- Linux: layanan latarnya belum didukung. Isi `notify.enabled` = true di `config.json`, lalu jalankan `notify.py run` berkala dari cron atau systemd timer sendiri.
 
 ## Keamanan
 
@@ -113,7 +130,7 @@ git pull --ff-only && python3 install.py
 python3 install.py --uninstall
 ```
 
-`--uninstall` mengembalikan layout bawaan dan status line lama. Config dan data di `~/rani` dibiarkan.
+`--uninstall` mengembalikan layout bawaan dan status line lama, dan mematikan notifikasi. Config dan data di `~/rani` dibiarkan.
 
 ## Lisensi
 
