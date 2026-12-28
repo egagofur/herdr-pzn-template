@@ -11,7 +11,7 @@ def data(n, d):
     except FileNotFoundError: return d
 if os.path.exists(home + "/fail-" + name): sys.exit(name + " rusak")
 if name == "hc": print(json.dumps({"terminals": data("hc.json", [])}))
-elif name == "gh": time.sleep(data("slow.json", 0)); print(json.dumps(data("gh.json", []) if "--review-requested=@me" in args else []))
+elif name == "gh": time.sleep(data("slow.json", 0)); print(json.dumps({"data": {"nodes": [None]}} if "graphql" in args else data("gh.json", []) if "--review-requested=@me" in args else []))
 elif name == "mm": print(json.dumps(data("mm.json", {})[args[1]]))
 elif name == "launchctl":
     flag = home + "/loaded"
