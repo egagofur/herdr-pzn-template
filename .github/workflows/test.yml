@@ -13,8 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
-        python: ["3.9", "3.x"]
+        include:
+          - { os: ubuntu-24.04, python: "3.9" }  # the last image with Python 3.9
+          - { os: ubuntu-latest, python: "3.x" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
