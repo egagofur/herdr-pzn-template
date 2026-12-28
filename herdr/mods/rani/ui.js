@@ -8,10 +8,20 @@ export const MONO = "JetBrains Mono";
 export const mono = (text, size = 10.5) => div().font_family(MONO).text_size(size).child(String(text));
 export const label = text => mono(text, 9.5).font_semibold().text_color(theme().muted);
 export const icon = (name, size = 14) => svg(`mods/rani/icons/${name}.svg`).size(size).flex_none();
+// Text with icons in it: rich("SIMPAN {enter}"). Only for our own words, not for text other people wrote.
+export function rich(text, size = 10.5, family = MONO) {
+  const parts = String(text).split(/\{([a-z-]+)\}/);
+  const el = div().text_size(size);
+  if (family) el.font_family(family);
+  if (parts.length === 1) return el.child(text);
+  return h_flex().min_w(0).gap(size * 0.45).items_center().text_size(size).when(Boolean(family), x => x.font_family(family))
+    .children(parts.map((p, i) => i % 2 ? icon(p, Math.round(size * 1.25)) : p.trim() ? div().min_w(0).truncate().child(p.trim()) : null).filter(Boolean));
+}
+export const next = (text, size, color) => h_flex().w_full().min_w(0).gap(4).items_start().text_size(size).text_color(color).child(icon("arrow-right", size + 2).mt(2)).child(div().flex_1().min_w(0).child(text));
 export const stop = (_e, cx) => cx.stop_propagation();
 
-export const chip = (text, color, solid = false) => h_flex().h(17).px(5).flex_none().items_center().border(1).border_color(color)
-  .when(solid, el => el.bg(color)).text_color(solid ? C.ink : color).font_family(MONO).text_size(9.5).font_bold().child(String(text));
+export const chip = (text, color, solid = false, glyph = null) => h_flex().h(17).px(5).gap(4).flex_none().items_center().border(1).border_color(color)
+  .when(solid, el => el.bg(color)).text_color(solid ? C.ink : color).font_family(MONO).text_size(9.5).font_bold().when(Boolean(glyph), el => el.child(icon(glyph, 11))).child(String(text));
 
 // A card whose shadow is a solid slab `off` px down and right.
 export function slab(color, body, { off = 4, border = C.grey, bg = theme().raised, id, on, width = 1.5 } = {}) {
@@ -26,11 +36,11 @@ export function btn(id, text, on, { solid = null, color = null, small = false, g
   return h_flex().id(id).h(small ? 21 : 28).px(small ? 7 : 11).gap(6).flex_none().items_center().justify_center().border(1.5)
     .border_color(solid ?? color ?? C.grey).bg(solid ?? t.raised).text_color(solid ? C.ink : color ?? t.foreground)
     .font_family(MONO).text_size(small ? 9.5 : 10.5).font_bold().cursor_pointer().hover(s => s.opacity(0.82))
-    .on_mouse_down("left", stop).on_click(on).when(Boolean(glyph), el => el.child(icon(glyph, 12))).child(text);
+    .on_mouse_down("left", stop).on_click(on).when(Boolean(glyph), el => el.child(icon(glyph, 12))).child(rich(text, small ? 9.5 : 10.5));
 }
 
 export const heading = (n, text, color = C.pink, extra) => h_flex().w_full().mt(14).mb(8).pb(6).gap(7).items_center().border_b(1.5).border_color(C.grey)
-  .child(mono(n, 11).font_bold().text_color(color)).child(mono("/", 11).text_color(theme().dim)).child(div().text_size(12.5).font_bold().child(text))
+  .child(mono(n, 11).font_bold().text_color(color)).child(mono("/", 11).text_color(theme().dim)).child(rich(text, 12.5, null).font_bold())
   .child(div().flex_1()).when(Boolean(extra), el => el.child(extra));
 
 export const stat = (name, value, color, solid = false) => slab(C.grey, v_flex().px(9).py(5).gap(1)
@@ -53,7 +63,7 @@ export function linkRow(id, l, on) {
   const t = theme();
   return h_flex().id(id).w_full().px(11).py(8).mb(6).gap(10).items_center().border(1.5).border_color(C.grey).bg(t.raised).cursor_pointer().hover(s => s.border_color(C.lime)).on_click(on)
     .child(v_flex().flex_1().min_w(0).gap(3).child(mono(l.label, 11).font_bold().truncate()).child(mono(l.url, 9.5).text_color(t.muted).truncate()))
-    .child(mono("BUKA ↗", 10.5).font_bold().text_color(C.lime));
+    .child(rich("BUKA {external}", 10.5).font_bold().text_color(C.lime));
 }
 
 export const history = rows => v_flex().w_full().gap(5).children(rows.map((h, i) => h_flex().id(`h-${i}`).w_full().items_start().gap(12)
@@ -79,6 +89,6 @@ export class Composer {
     const t = theme();
     return h_flex().w_full().gap(10).items_center()
       .child(Textarea.new(this.input).flex_1().min_w(0).h(50).px(10).py(7).border(1.5).border_color(this.focused ? C.lime : C.grey).bg(t.background).text_size(12.5).text_color(t.foreground))
-      .child(btn(`${id}-send`, this.busy ? "MENGIRIM…" : "KIRIM KE RANI ↵", (_e, cx) => this.submit(cx), { solid: C.lime }));
+      .child(btn(`${id}-send`, this.busy ? "MENGIRIM…" : "KIRIM KE RANI {enter}", (_e, cx) => this.submit(cx), { solid: C.lime }));
   }
 }

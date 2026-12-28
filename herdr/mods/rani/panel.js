@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, run, spaces, theme } from "herdr";
 import { ago, agentOf, copy, dayKey, decisions, greeting, itemOf, live, liveCount, money, openItems, refreshForge, reload, stamp, store, tabOf, tilde } from "./data.js";
-import { C, MONO, bar, btn, chip, heading, history, label, mono, phase, slab, status, stop, icon } from "./ui.js";
+import { C, MONO, bar, btn, chip, heading, history, label, mono, next, phase, rich, slab, status, stop, icon } from "./ui.js";
 import { open, openSession } from "./frame.js";
 
 export const goto = item => { const t = tabOf(item); if (!t) return openSession(item.id); run("space.select", { id: spaces().find(s => s.tabs.some(x => x.id === t.id)).id }); run("tab.select", { id: t.id }); };
@@ -15,7 +15,7 @@ export function card(item, on, wide = false) {
     .child(h_flex().w_full().gap(6).items_center().child(mono(item.id, 11).font_bold().flex_1().min_w(0).truncate()).child(status(st)))
     .child(div().w_full().text_size(11.5).line_height("16px").child(item.title))
     .when(ask, el => el.child(div().w_full().px(6).py(4).bg(C.lime).text_color(C.ink).font_family(MONO).text_size(10).line_height("14px").font_bold().child(`? ${item.decision}`)))
-    .when(!ask && Boolean(item.next), el => el.child(div().w_full().text_size(10.5).line_height("14px").text_color(t.muted).child(`→ ${item.next}`)))
+    .when(!ask && Boolean(item.next), el => el.child(next(item.next, 10.5, t.muted).line_height("14px")))
     .child(h_flex().w_full().pt(6).border_t(1).border_color(t.border).gap(5).items_center().child(phase(item)).when(Boolean(item.ref), el => el.child(mono(item.ref, 9.5).text_color(t.muted)))
       .child(div().flex_1()).child(mono(item.usage ? `≈${money(item.usage.cost)}` : ago(item.updated), 10).text_color(C.pink))), { id: `card-${item.id}`, on, off: 3 }).w(wide ? "100%" : 215).flex_none();
 }
@@ -44,29 +44,29 @@ export class PanelView {
     const limits = Object.entries(s.limits ?? {}).filter(([, v]) => typeof v?.used_percentage === "number");
     const names = { five_hour: "5 jam", seven_day: "7 hari" };
     const izin = s.izin.filter(x => x.at.slice(0, 10) === dayKey(new Date())).length;
-    return [this.head("BOARD", "SEMUA WORKER", item ? [btn("to-worker", "WORKER ▸", (_e, cx) => { this.board = false; cx.notify(); })] : []),
+    return [this.head("BOARD", "SEMUA WORKER", item ? [btn("to-worker", "WORKER {chevron-right}", (_e, cx) => { this.board = false; cx.notify(); })] : []),
       v_flex().id("board").flex_1().min_h(0).p(12).overflow_y_scrollbar().mode("hover")
         .when(Boolean(store.error), el => el.child(div().w_full().mb(10).p(8).border(1.5).border_color(C.red).child(mono(store.error, 10).text_color(C.red))))
         .child(slab(C.orange, v_flex().p(12).gap(9)
-          .child(div().text_size(18).font_bold().child(greeting()))
-          .child(mono(asks.length ? `${asks.length} item perlu dijawab ⛏️` : n ? `${n} hal di inbox 👀` : "Siap! Nunggu tugas dari Bos ⚡", 11.5).font_bold().text_color(asks.length || n ? C.orange : C.lime))
+          .child(rich(greeting(), 18, null).font_bold())
+          .child(rich(asks.length ? `${asks.length} item perlu dijawab {pickaxe}` : n ? `${n} hal di inbox {eye}` : "Siap! Nunggu tugas dari Bos {bolt}", 11.5).font_bold().text_color(asks.length || n ? C.orange : C.lime))
           .child(mono("Board worker & tugas", 10).text_color(t.muted))
           .when(f.repos.length > 0, el => el.child(mono(`ISSUE ${f.repos.map(([r, c]) => `${r.toUpperCase()} ${c}`).join(" · ")}`, 9.5).text_color(t.muted)))
           .child(mono(`PR & ISSUE ${stamp(f.at)}${store.busy ? " · mengambil…" : ""}`, 9.5).text_color(t.muted))
-          .child(h_flex().child(slab(C.white, h_flex().px(9).h(25).gap(7).items_center().text_color(n ? C.ink : t.foreground).child(icon("inbox", 12)).child(mono(`INBOX ${n} ▸`, 10.5).font_bold()), { off: 3, border: C.white, bg: n ? C.lime : t.raised, on: () => open("inbox"), id: "to-inbox" })))
+          .child(h_flex().child(slab(C.white, h_flex().px(9).h(25).gap(7).items_center().text_color(n ? C.ink : t.foreground).child(icon("inbox", 12)).child(rich(`INBOX ${n} {chevron-right}`, 10.5).font_bold()), { off: 3, border: C.white, bg: n ? C.lime : t.raised, on: () => open("inbox"), id: "to-inbox" })))
           .child(h_flex().w_full().gap(9).items_stretch()
             .child(box(C.lime, "WORKER", `${count}/${max}`, [h_flex().w_full().gap(2).children(Array.from({ length: max }, (_, i) => div().flex_1().h(6).bg(i < count ? C.lime : "#ffffff14"))), mono(`${openItems().length} item buka`, 9.5)], () => open("kanban")))
             .child(box(C.pink, "BIAYA HARI INI", `≈${money(today.cost)}`, [line("item buka", money((today.cost ?? 0) - rani)), line("sesi lain", money(rani)), mono("setara harga API", 9.5).text_color(t.dim)], () => open("summary"))))
           .child(h_flex().w_full().gap(9).items_stretch()
-            .child(box(C.cyan, "PR PERLU REVIEW", f.review ?? 0, [mono(`PR saya ${f.mine ?? 0}`, 9.5), mono("lihat PR ▸", 9.5)], () => open("prs")))
-            .child(box(C.orange, "ISSUE", f.issues ?? 0, [mono(`${f.assigned ?? 0} di-assign`, 9.5), mono("lihat issue ▸", 9.5)], () => open("issues"))))
+            .child(box(C.cyan, "PR PERLU REVIEW", f.review ?? 0, [mono(`PR saya ${f.mine ?? 0}`, 9.5), rich("lihat PR {chevron-right}", 9.5)], () => open("prs")))
+            .child(box(C.orange, "ISSUE", f.issues ?? 0, [mono(`${f.assigned ?? 0} di-assign`, 9.5), rich("lihat issue {chevron-right}", 9.5)], () => open("issues"))))
           .child(label("BENSIN · KUOTA CLAUDE"))
           .child(v_flex().w_full().p(8).gap(6).border(1.5).border_color(C.green).child(mono("CLAUDE", 10).font_bold().text_color(C.green))
             .children(limits.length ? limits.map(([k, v]) => h_flex().w_full().gap(8).items_center().child(mono(names[k] ?? k.replaceAll("_", " "), 9.5).w(48).flex_none().text_color(t.muted)).child(div().flex_1().child(bar(v.used_percentage / 100, v.used_percentage > 80 ? C.red : C.green)))
               .child(mono(`${Math.round(v.used_percentage)}%`, 9.5).w(30).text_right())) : [mono("Muncul setelah Claude menjawab sekali.", 9.5).text_color(t.muted)])), { off: 5, border: C.white, id: "hero" }))
         .child(h_flex().w_full().mt(10).px(9).py(7).gap(6).border(1.5).border_color(C.grey).child(mono(`IZIN ${openItems().filter(i => live(i) === "blocked").length}`, 10).font_bold()).child(mono(`HARI INI ${izin} (HOOK)`, 9.5).text_color(t.muted)))
-        .when(asks.length > 0, el => el.child(heading("01", "PERLU DIJAWAB ⛏️", C.lime)).child(cards(asks)))
-        .child(heading("02", "DIKERJAIN 💨", C.purple, chip(doing.length, C.purple, true))).child(doing.length ? cards(doing) : mono("Belum ada worker. Minta Rani jalankan satu.", 10.5).text_color(t.muted))
+        .when(asks.length > 0, el => el.child(heading("01", "PERLU DIJAWAB {pickaxe}", C.lime)).child(cards(asks)))
+        .child(heading("02", "DIKERJAIN {wind}", C.purple, chip(doing.length, C.purple, true))).child(doing.length ? cards(doing) : mono("Belum ada worker. Minta Rani jalankan satu.", 10.5).text_color(t.muted))
         .when(queued.length > 0, el => el.child(heading("03", "ANTRE", C.cyan)).child(cards(queued)))];
   }
   worker(item, tab) {
@@ -82,18 +82,18 @@ export class PanelView {
         .child(mono(`FASE ${item.phase === "ship" ? 2 : 1}/2`, 9.5).text_color(t.muted)), { border: C.white, id: "w-hero" }),
       item.status === "needs_decision" ? div().w_full().p(10).bg(C.lime).text_color(C.ink).child(mono("PERLU DIJAWAB", 9.5).font_bold()).child(div().text_size(12).child(item.decision)) : null,
       v_flex().w_full().p(10).gap(4).border(1.5).border_color(C.grey).border_l(4).bg(t.raised).child(mono("LANGKAH BERIKUTNYA", 9.5).font_bold().text_color(C.lime)).child(div().text_size(12).child(item.next || "Belum dicatat worker.")),
-      h_flex().gap(7).child(btn("folder", "FOLDER", () => exec("open", [w.worktree]))).child(btn("path", "SALIN PATH", () => copy(w.worktree))).child(btn("sesi", "SESI ▸", () => openSession(item.id))),
+      h_flex().gap(7).child(btn("folder", "FOLDER", () => exec("open", [w.worktree]))).child(btn("path", "SALIN PATH", () => copy(w.worktree))).child(btn("sesi", "SESI {chevron-right}", () => openSession(item.id))),
       h_flex().w_full().gap(9).items_stretch().child(box(C.pink, "BIAYA", `≈${money(u?.cost)}`, [mono(`hari ini ${money(u?.today)}`, 9.5)]))
         .child(box(C.green, "KONTEKS", u?.ctx_pct != null ? `${Math.round(u.ctx_pct)}%` : "-", [bar((u?.ctx_pct ?? 0) / 100, C.green), mono(`${Math.round((u?.ctx_tokens ?? 0) / 1000)} rb / ${Math.round((u?.ctx_size ?? 0) / 1000)} rb`, 9.5)])),
       h_flex().w_full().gap(9).items_stretch().child(box(C.orange, "GIT", !g ? "-" : g.dirty ? `${g.dirty} file berubah` : g.ahead == null ? "belum upstream" : g.ahead ? `${g.ahead} belum push` : "bersih", [mono(w.branch, 9.5).truncate()]))
         .child(box(C.cyan, "AKTIVITAS", ago(u?.at ?? item.updated, true), [mono(`laporan ${stamp(item.report_at)}`, 9.5)])),
       item.report ? slab(C.cyan, v_flex().p(10).gap(6).child(div().text_size(11.5).font_bold().child(`Laporan terakhir · ${stamp(item.report_at)}`)).child(div().text_size(11.5).line_height("17px").child(item.report)), { border: C.cyan, off: 0, id: "rep" }) : null,
       v_flex().w_full().p(10).gap(8).border(1.5).border_color(C.purple).child(div().text_size(11.5).font_bold().child("Progres terbaru")).child(history(rows.filter(h => h.ev === "progress").slice(0, 4).map(({ stamp, text }) => ({ stamp, text })))),
-    ], detail: () => [heading("01", "INFO"), history([["REPO", tilde(item.repo)], ["TAB", `${w.name} · ${w.terminal}`], ["BRANCH", `${w.branch} ← ${w.base}`], ["WORKTREE", tilde(w.worktree)], ["SESI", w.session], ["MODEL", u?.model ?? "-"], ["DIBUAT", stamp(item.created)], ["UPDATE", stamp(item.updated)]].map(([stamp, text]) => ({ stamp, text }))),
+    ], detail: () => [heading("01", "INFO"), history([["REPO", tilde(item.repo)], ["TAB", `${w.name} · ${w.terminal}`], ["BRANCH", `${w.branch} · dari ${w.base}`], ["WORKTREE", tilde(w.worktree)], ["SESI", w.session], ["MODEL", u?.model ?? "-"], ["DIBUAT", stamp(item.created)], ["UPDATE", stamp(item.updated)]].map(([stamp, text]) => ({ stamp, text }))),
       heading("02", "BRIEF WORKER"), div().w_full().p(10).border(1.5).border_color(C.grey).bg(t.raised).text_size(11.5).line_height("17px").child(item.brief || "-")],
     riwayat: () => [heading("01", `LAPORAN TERAKHIR · ${stamp(item.report_at)}`, C.cyan), div().w_full().p(10).border(1.5).border_color(C.grey).bg(t.raised).text_size(11.5).line_height("17px").child(item.report || "Belum ada laporan."),
       heading("02", "TIMELINE", C.purple, chip(rows.length, C.purple, true)), v_flex().w_full().gap(10).children(rows.map((h, i) => v_flex().w_full().pl(10).gap(4).border_l(2).border_color(i ? C.grey : C.lime).child(h_flex().gap(6).items_center().child(mono(h.stamp, 9.5).text_color(t.muted)).child(chip(h.ev.toUpperCase(), t.foreground))).child(div().w_full().text_size(11.5).line_height("16px").child(h.text))))] }[this.tab]();
-    return [this.head("WORKER", item.id, [h_flex().border(1.5).border_color(C.grey).child(seg("ringkas", "RINGKAS")).child(seg("detail", "DETAIL")).child(seg("riwayat", "RIWAYAT")), btn("to-board", "BOARD ▸", (_e, cx) => { this.board = true; cx.notify(); })]),
+    return [this.head("WORKER", item.id, [h_flex().border(1.5).border_color(C.grey).child(seg("ringkas", "RINGKAS")).child(seg("detail", "DETAIL")).child(seg("riwayat", "RIWAYAT")), btn("to-board", "BOARD {chevron-right}", (_e, cx) => { this.board = true; cx.notify(); })]),
       v_flex().id(`worker-${this.tab}`).flex_1().min_h(0).p(12).gap(10).overflow_y_scrollbar().mode("hover").children(body.filter(Boolean))];
   }
 }

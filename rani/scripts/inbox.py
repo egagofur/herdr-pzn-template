@@ -118,7 +118,7 @@ def main():
         core.to_coordinator(f"[Inbox {it['id']}] lengkapi: {a.title}\nDetail lengkap: python3 -I scripts/inbox.py show {it['id']}")
         with core.edit("inbox.json", EMPTY) as store:
             it = get(store, it["id"])
-            it.update(sent_at=core.now(), now="📝 Rani lagi melengkapi", now_at=core.now())
+            it.update(sent_at=core.now(), now="Rani lagi melengkapi", now_at=core.now())
             core.log(it, "now", it["now"])
             core.log(it, "sent", "dikirim ke Rani: lengkapi")
 

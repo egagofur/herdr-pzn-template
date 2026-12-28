@@ -2,10 +2,10 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { closeOverlay, props, theme } from "herdr";
 import { act, ago, copy, dayKey, openUrl, refreshAdapters, stamp, store } from "./data.js";
-import { C, Composer, btn, chip, heading, history, linkRow, mono, slab, stat } from "./ui.js";
+import { C, Composer, btn, chip, heading, history, icon, linkRow, mono, rich, slab, stat } from "./ui.js";
 import { empty, open, sheet, shut, split } from "./frame.js";
 
-const TYPE = { decision: ["⚖️", "PUTUSAN", C.lime], todo: ["📌", "TODO", C.pink], review: ["🔍", "REVIEW", C.cyan], reply: ["💬", "BALAS", C.purple] };
+const TYPE = { decision: ["scale", "PUTUSAN", C.lime], todo: ["pin", "TODO", C.pink], review: ["search", "REVIEW", C.cyan], reply: ["message", "BALAS", C.purple] };
 const URGENCY = { today: ["HARI INI", C.lime], urgent: ["URGENT", C.red] };
 
 export class InboxView {
@@ -23,16 +23,16 @@ export class InboxView {
   row(it, on) {
     const t = theme(), [mark, name, color] = TYPE[it.type], sel = it === this.current();
     return div().w_full().mb(9).child(slab(sel ? C.lime : C.grey, h_flex().w_full().p(9).gap(9).items_start()
-      .child(h_flex().size(28).flex_none().items_center().justify_center().bg(color).text_size(14).child(mark))
+      .child(h_flex().size(28).flex_none().items_center().justify_center().bg(color).text_color(C.ink).child(icon(mark, 16)))
       .child(v_flex().flex_1().min_w(0).gap(5).child(h_flex().w_full().items_start().gap(8).child(div().flex_1().min_w(0).text_size(12).line_height("16px").font_semibold().child(it.title)).child(mono(ago(it.created), 9.5).flex_none().text_color(t.muted)))
         .when(Boolean(it.now), el => el.child(div().w_full().pl(6).border_l(2).border_color(C.cyan).child(mono(it.now, 10).font_bold().text_color(C.cyan)))).child(mono(`${it.from} · ${it.source}`, 10).text_color(t.muted))
-        .child(h_flex().gap(4).child(chip(name, color)).when(Boolean(URGENCY[it.urgency]), el => el.child(chip(...URGENCY[it.urgency], true))).when(Boolean(it.sent_at), el => el.child(chip(`➤ RANI ${stamp(it.sent_at).slice(6)}`, C.green))))), { id: `in-${it.id}`, border: sel ? C.lime : C.grey, on }));
+        .child(h_flex().gap(4).child(chip(name, color)).when(Boolean(URGENCY[it.urgency]), el => el.child(chip(...URGENCY[it.urgency], true))).when(Boolean(it.sent_at), el => el.child(chip(`RANI ${stamp(it.sent_at).slice(6)}`, C.green, false, "send"))))), { id: `in-${it.id}`, border: sel ? C.lime : C.grey, on }));
   }
   detail(it) {
     const t = theme(), [mark, name, color] = TYPE[it.type]; let n = 0;
     const head = text => heading(String(++n).padStart(2, "0"), text);
     return [v_flex().id("in-detail").flex_1().min_h(0).px(20).py(14).overflow_y_scrollbar().mode("hover")
-      .child(h_flex().gap(6).items_center().child(chip(`${mark} ${name}`, color, true)).when(Boolean(URGENCY[it.urgency]), el => el.child(chip(...URGENCY[it.urgency], true))).child(mono(`${it.id.toUpperCase()} · DIBUAT ${stamp(it.created)} (${ago(it.created, true).toUpperCase()}) · UPDATE ${stamp(it.updated)}`, 9.5).text_color(t.muted)))
+      .child(h_flex().gap(6).items_center().child(chip(name, color, true, mark)).when(Boolean(URGENCY[it.urgency]), el => el.child(chip(...URGENCY[it.urgency], true))).child(mono(`${it.id.toUpperCase()} · DIBUAT ${stamp(it.created)} (${ago(it.created, true).toUpperCase()}) · UPDATE ${stamp(it.updated)}`, 9.5).text_color(t.muted)))
       .child(div().w_full().mt(8).mb(10).text_size(19).line_height("25px").font_bold().child(it.title))
       .when(Boolean(it.now), el => el.child(v_flex().w_full().mb(10).p(10).gap(5).border(1.5).border_color(C.cyan).border_l(5).bg(t.raised).child(mono(`STATUS SEKARANG · ${ago(it.now_at, true)}`, 9.5).font_bold().text_color(C.cyan)).child(mono(it.now, 12).font_bold())))
       .when(Boolean(it.ask), el => el.child(slab(C.white, v_flex().p(11).gap(6).text_color(C.ink).child(mono("YANG DIMINTA", 9.5).font_bold()).child(div().text_size(12.5).line_height("18px").child(it.ask)), { border: C.lime, bg: C.lime, id: "ask" })))
@@ -45,23 +45,23 @@ export class InboxView {
           if (this.armed !== it.id + i) { this.armed = it.id + i; cx.notify(); return; }
           this.sending = true; cx.notify();
           cx.spawn(async cx => { const ok = await act("inbox", ["send", it.id, o, "--choice"], "Pilihan terkirim ke Rani"); this.sending = false; this.armed = null; cx.notify(); if (ok) shut(); });
-        }).child(div().size(7).flex_none().bg(this.armed === it.id + i ? C.ink : C.lime)).child(div().flex_1().min_w(0).text_size(12).child(o)).child(mono(this.armed === it.id + i ? (this.sending ? "MENGIRIM…" : "KLIK LAGI = KIRIM") : "PILIH ›", 9.5).font_bold()))))
+        }).child(div().size(7).flex_none().bg(this.armed === it.id + i ? C.ink : C.lime)).child(div().flex_1().min_w(0).text_size(12).child(o)).child(rich(this.armed === it.id + i ? (this.sending ? "MENGIRIM…" : "KLIK LAGI = KIRIM") : "PILIH {chevron-right}", 9.5).flex_none().font_bold()))))
       .when(Boolean(it.related), el => el.child(head("TERKAIT")).child(h_flex().child(btn("rel", `TRACKER ${it.related}`, () => open("kanban"), {}))))
       .child(head("RIWAYAT")).child(history(it.history.map(h => ({ stamp: stamp(h.at), text: h.text })))),
       v_flex().flex_none().px(20).py(11).gap(8).border_t(1.5).border_color(C.white)
         .child(h_flex().w_full().gap(7).items_center().child(mono(`KIRIM KE RANI · ${it.id.toUpperCase()}`, 10).font_bold().text_color(C.lime)).child(mono(it.sent_at ? `terakhir terkirim ${stamp(it.sent_at)}` : "belum pernah dikirim", 10).text_color(t.muted)).child(div().flex_1())
-          .child(btn("done", "✓ DONE", (_e, cx) => cx.spawn(() => act("inbox", ["done", it.id])), { color: C.green, small: true })).child(btn("drop", "× DROP", (_e, cx) => cx.spawn(() => act("inbox", ["drop", it.id])), { small: true })))
+          .child(btn("done", "{check} DONE", (_e, cx) => cx.spawn(() => act("inbox", ["done", it.id])), { color: C.green, small: true })).child(btn("drop", "{x} DROP", (_e, cx) => cx.spawn(() => act("inbox", ["drop", it.id])), { small: true })))
         .child(this.composer.render("inbox"))];
   }
   render() {
     const all = store.snap.inbox, it = this.current(), asks = all.filter(i => i.type === "decision").length, today = all.filter(i => i.created.slice(0, 10) === dayKey(new Date())).length;
-    const filters = [["semua", "SEMUA", all.length], ...Object.entries(TYPE).map(([k, [m, n]]) => [k, `${m} ${n}`, all.filter(i => i.type === k).length]).filter(x => x[2])];
-    return sheet(asks || !all.length ? C.orange : C.cyan, "INBOX", asks ? "Ada yang perlu diputusin ⛏️" : all.length ? `${all.length} hal nunggu ditanggapi 👀` : "Inbox bersih. Waktunya ngopi ☕", [...store.snap.adapters.filter(a => a.enabled).map(a => a.error ? `${a.title} gagal: ${a.error}` : `${a.title} ${store.pulling ? "mengambil…" : stamp(a.at)}`), "Yang perlu dibalas, direview, diputusin, dikerjain · ↑↓ pilih · tulis di bawah, kirim ke Rani"].join(" · "),
-      [stat("BUKA", all.length, C.lime), stat("HARI INI", today), ...(store.snap.adapters.some(a => a.enabled) ? [btn("pull", store.pulling ? "…" : "⟳", (_e, cx) => cx.spawn(() => refreshAdapters(false)))] : []), btn("new", "+ BARU", () => open("capture", {}, { width: 480, height: 178 }), { solid: C.lime })],
+    const filters = [["semua", "SEMUA", all.length], ...Object.entries(TYPE).map(([k, [m, n]]) => [k, `{${m}} ${n}`, all.filter(i => i.type === k).length]).filter(x => x[2])];
+    return sheet(asks || !all.length ? C.orange : C.cyan, "INBOX", asks ? "Ada yang perlu diputusin {pickaxe}" : all.length ? `${all.length} hal nunggu ditanggapi {eye}` : "Inbox bersih. Waktunya ngopi {coffee}", [...store.snap.adapters.filter(a => a.enabled).map(a => a.error ? `${a.title} gagal: ${a.error}` : `${a.title} ${store.pulling ? "mengambil…" : stamp(a.at)}`), "Yang perlu dibalas, direview, diputusin, dikerjain · panah atas/bawah untuk pilih · tulis di bawah, kirim ke Rani"].join(" · "),
+      [stat("BUKA", all.length, C.lime), stat("HARI INI", today), ...(store.snap.adapters.some(a => a.enabled) ? [btn("pull", store.pulling ? "…" : "{refresh}", (_e, cx) => cx.spawn(() => refreshAdapters(false)))] : []), btn("new", "{plus} BARU", () => open("capture", {}, { width: 480, height: 178 }), { solid: C.lime })],
       split(370, v_flex().size_full().min_h(0).child(h_flex().flex_none().flex_wrap().p(10).gap(6).border_b(1.5).border_color(C.grey).children(filters.map(([k, n, c]) => btn(`f-${k}`, `${n} ${c}`, (_e, cx) => { this.filter = k; cx.notify(); }, { solid: this.filter === k ? C.lime : null, small: true }))))
         .child(v_flex().id("in-list").flex_1().min_h(0).p(10).overflow_y_scrollbar().mode("hover").children(this.rows().map(i => this.row(i, (_e, cx) => { this.at = i.id; this.armed = null; cx.notify(); })))
           .when(!all.length, el => el.child(mono("Kosong. Rani belum nitip apa-apa di sini.", 10).text_color(theme().muted)))),
-      it ? v_flex().size_full().min_h(0).children(this.detail(it)) : empty("Inbox bersih ☕", "Nggak ada yang nunggu ditanggapi.")));
+      it ? v_flex().size_full().min_h(0).children(this.detail(it)) : empty("Inbox bersih {coffee}", "Nggak ada yang nunggu ditanggapi.")));
   }
 }
 
@@ -79,9 +79,9 @@ export class CaptureView {
   render() {
     const t = theme();
     const tick = (id, name) => h_flex().id(`c-${id}`).gap(6).items_center().cursor_pointer().on_click((_e, cx) => { this[id] = !this[id]; cx.notify(); }).child(div().size(11).border(1.5).border_color(C.lime).when(Boolean(this[id]), el => el.bg(C.lime))).child(mono(name, 10));
-    return slab(C.lime, v_flex().size_full().p(16).gap(12).child(h_flex().w_full().items_center().child(div().flex_1().text_size(15).font_bold().child("Catat apa? 📝")).child(mono("masuk Inbox", 9.5).text_color(t.muted)))
+    return slab(C.lime, v_flex().size_full().p(16).gap(12).child(h_flex().w_full().items_center().child(div().flex_1().child(rich("Catat apa? {note}", 15, null).font_bold())).child(mono("masuk Inbox", 9.5).text_color(t.muted)))
       .child(Input.new(this.input).h(34).px(10).border(1.5).border_color(C.lime).bg(t.background).text_size(12.5).text_color(t.foreground))
       .child(h_flex().gap(16).child(tick("urgent", "urgent")).child(tick("only", "catatan aja (nggak nanya Rani)")))
-      .child(h_flex().w_full().items_center().child(mono("Enter simpan · Esc batal", 9.5).flex_1().text_color(t.muted)).child(btn("save", this.busy ? "MENGIRIM…" : "SIMPAN ↵", (_e, cx) => this.save(cx), { solid: C.lime }))), { border: C.white, bg: t.chrome, id: "capture" }).size_full();
+      .child(h_flex().w_full().items_center().child(mono("Enter simpan · Esc batal", 9.5).flex_1().text_color(t.muted)).child(btn("save", this.busy ? "MENGIRIM…" : "SIMPAN {enter}", (_e, cx) => this.save(cx), { solid: C.lime }))), { border: C.white, bg: t.chrome, id: "capture" }).size_full();
   }
 }

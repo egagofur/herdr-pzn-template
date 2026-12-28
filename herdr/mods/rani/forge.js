@@ -3,7 +3,7 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState, TextView } from "gpui-base";
 import { setShared, theme } from "herdr";
 import { act, ago, autoMinutes, openUrl, refreshForge, script, stamp, store } from "./data.js";
-import { C, Composer, btn, chip, heading, icon, label, linkRow, mono, slab, stat } from "./ui.js";
+import { C, Composer, btn, chip, heading, icon, label, linkRow, mono, rich, slab, stat } from "./ui.js";
 import { empty, sheet, split } from "./frame.js";
 
 const DAY = 86400000, PAGE = 40;
@@ -42,7 +42,7 @@ export class ForgeView {
       .child(h_flex().size(28).flex_none().items_center().justify_center().bg(old ? "#00000000" : color).border(1.5).border_color(old ? C.grey : color).text_color(old ? t.muted : C.ink).child(icon(this.pr ? "pr" : "issue", 14)))
       .child(v_flex().flex_1().min_w(0).gap(5).child(h_flex().w_full().items_start().gap(8).child(div().flex_1().min_w(0).text_size(12).line_height("16px").font_semibold().child(x.title)).child(mono(ago(x.updated), 9.5).flex_none().text_color(t.muted)))
         .child(mono(`${x.key.split("/").pop()} · ${x.author}`, 10).truncate().text_color(t.muted))
-        .child(h_flex().flex_wrap().gap(4).when(x.draft, el => el.child(chip("DRAFT", t.dim))).when(old, el => el.child(chip("BASI 30+ HARI", t.dim))).children(x.labels.slice(0, 3).map(l => chip(l, C.aqua, true))).when(x.comments > 0, el => el.child(mono(`💬 ${x.comments}`, 9.5).text_color(t.muted))))),
+        .child(h_flex().flex_wrap().gap(4).when(x.draft, el => el.child(chip("DRAFT", t.dim))).when(old, el => el.child(chip("BASI 30+ HARI", t.dim))).children(x.labels.slice(0, 3).map(l => chip(l, C.aqua, true))).when(x.comments > 0, el => el.child(rich(`{message} ${x.comments}`, 9.5).text_color(t.muted))))),
       { id: `f-${x.id}`, border: sel ? C.lime : C.grey, on: (_e, cx) => { this.at = x.id; cx.notify(); } }));
   }
   detail(x) {
@@ -53,7 +53,7 @@ export class ForgeView {
       .child(mono(x.key, 11).mt(9).font_bold().text_color(C.cyan)).child(div().w_full().mt(7).text_size(18).line_height("24px").font_bold().child(x.title))
       .child(mono(`oleh ${x.author} · dibuat ${stamp(x.created)} (${ago(x.created, true)}) · update ${ago(x.updated, true)}`, 10).mt(7).mb(10).text_color(t.muted))
       .child(h_flex().flex_wrap().gap(9).items_stretch().child(box(days > 30 ? C.orange : C.green, "UMUR", ago(x.created, true).replace(" lalu", ""), `update ${ago(x.updated, true)}`)).child(box(C.white, "ASSIGNEE", x.assignees.length, x.assignees.join(", ") || "belum ada"))
-        .child(box(C.white, "MILESTONE", x.milestone ? "✓" : "—", x.milestone ?? "tanpa milestone")).child(box(C.purple, "KOMENTAR", x.comments, x.draft ? "draft" : "terbuka")))
+        .child(box(C.white, "MILESTONE", x.milestone ? "ada" : "—", x.milestone ?? "tanpa milestone")).child(box(C.purple, "KOMENTAR", x.comments, x.draft ? "draft" : "terbuka")))
       .child(heading("01", "LINK")).child(linkRow("link", { label: `${x.key} di ${x.host === "github.com" ? "GitHub" : "GitLab"}`, url: x.url }, () => openUrl(x.url)))
       .child(heading("02", "KOMENTAR TERAKHIR")).children(n.rows?.length ? n.rows.map((c, i) => v_flex().w_full().mb(7).p(9).gap(4).border(1).border_color(C.grey).border_l(4).bg(t.raised).child(mono(`${c.by} · ${stamp(c.at)}`, 9.5).font_bold().text_color(C.cyan)).child(div().w_full().text_size(11.5).line_height("16px").child(c.text))) : [mono(n.error ?? (n.rows ? "Belum ada komentar." : "Mengambil…"), 10).text_color(t.muted)])
       .child(heading("03", "ISI")).child(div().w_full().p(12).border(1.5).border_color(C.grey).text_size(12).child(x.body ? TextView.markdown(`b-${x.id}`, x.body).raw_html(false).selectable(true) : "Tanpa deskripsi.")),
@@ -64,15 +64,15 @@ export class ForgeView {
     this.now = shown.find(x => x.id === this.at) ?? shown[0];
     if (this.now) this.load(this.now, cx);
     const count = id => all.filter(FILTERS[this.kind].find(f => f[0] === id)[2]).length, first = count(FILTERS[this.kind][0][0]), errors = Object.keys(store.forge.errors);
-    const title = this.pr ? (first ? `${first} PR nunggu kamu review 👀` : "Nggak ada PR yang nunggu ☕") : first ? `${first} issue di-assign · ${count("mine")} buatan saya 👀` : `Nggak ada yang di-assign · ${count("mine")} issue buatan saya`;
+    const title = this.pr ? (first ? `${first} PR nunggu kamu review {eye}` : "Nggak ada PR yang nunggu {coffee}") : first ? `${first} issue di-assign · ${count("mine")} buatan saya {eye}` : `Nggak ada yang di-assign · ${count("mine")} issue buatan saya`;
     const right = [...FILTERS[this.kind].slice(0, 3).map(([id, name]) => stat(name.replace(" KE SAYA", ""), count(id), id === "stale" ? C.orange : null)),
-      v_flex().flex_none().gap(4).items_end().child(btn("fr", store.busy ? "⟳ MENGAMBIL…" : "⟳ REFRESH", (_e, cx) => cx.spawn(refreshForge), { color: store.busy ? C.purple : null, small: true })).child(h_flex().gap(3).items_center().child(mono("AUTO", 9).text_color(t.muted)).children([5, 10, 15, 30, 0].map(m => btn(`a-${m}`, m ? `${m}m` : "off", () => setShared("rani.auto", m), { solid: auto === m ? C.lime : null, small: true }).px(4))))];
+      v_flex().flex_none().gap(4).items_end().child(btn("fr", store.busy ? "{refresh} MENGAMBIL…" : "{refresh} REFRESH", (_e, cx) => cx.spawn(refreshForge), { color: store.busy ? C.purple : null, small: true })).child(h_flex().gap(3).items_center().child(mono("AUTO", 9).text_color(t.muted)).children([5, 10, 15, 30, 0].map(m => btn(`a-${m}`, m ? `${m}m` : "off", () => setShared("rani.auto", m), { solid: auto === m ? C.lime : null, small: true }).px(4))))];
     return sheet(this.pr ? C.orange : C.purple, this.pr ? "PR" : "ISSUE", title, `diperbarui ${stamp(store.forge.at)} (${ago(store.forge.at, true)}) · ${all.length} terbuka${errors.length ? ` · gagal: ${errors.join(", ")}` : ""}`, right,
       split(390, v_flex().size_full().min_h(0)
         .child(v_flex().flex_none().p(10).gap(8).border_b(1.5).border_color(C.grey).child(h_flex().flex_wrap().gap(5).children(FILTERS[this.kind].map(([id, name]) => btn(`ff-${id}`, `${name} ${count(id)}`, (_e, cx) => { this.filter = id; this.max = PAGE; cx.notify(); }, { solid: this.filter === id ? C.lime : null, small: true }))))
           .child(Input.new(this.search).h(28).px(9).border(1.5).border_color(C.grey).bg(t.background).text_size(11.5).text_color(t.foreground)))
         .child(v_flex().id(`fl-${this.filter}`).flex_1().min_h(0).p(10).overflow_y_scrollbar().mode("hover").children(shown.map(x => this.row(x)))
           .when(rows.length > shown.length, el => el.child(btn("more", `TAMPILKAN LAGI (${rows.length - shown.length})`, (_e, cx) => { this.max += PAGE; cx.notify(); }))).when(!rows.length, el => el.child(mono("Kosong di filter ini.", 10).text_color(t.muted)))),
-      this.now ? v_flex().size_full().min_h(0).children(this.detail(this.now)) : empty(this.pr ? "Nggak ada PR di sini ☕" : "Nggak ada issue di sini ☕", "Coba filter lain, atau ⟳ REFRESH.")));
+      this.now ? v_flex().size_full().min_h(0).children(this.detail(this.now)) : empty(this.pr ? "Nggak ada PR di sini {coffee}" : "Nggak ada issue di sini {coffee}", "Coba filter lain, atau klik REFRESH.")));
   }
 }

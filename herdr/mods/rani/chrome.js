@@ -2,7 +2,7 @@ import { div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { checking, layout, nextCommand, openOverlay, panes, run, settings, shared, setShared, spaces, theme, window } from "herdr";
 import { agentOf, ago, decisions, itemOf, live, liveCount, openItems, poll, store, tilde } from "./data.js";
-import { C, chip, icon, mono, phase, status, stop } from "./ui.js";
+import { C, chip, icon, mono, next, phase, status, stop } from "./ui.js";
 import { open, openSession } from "./frame.js";
 import { findNode, toggleSidebar } from "./sidebar.js";
 
@@ -54,7 +54,7 @@ export class TabsView {
       .child(h_flex().flex_1().min_w(0).gap(6).items_center().overflow_hidden().text_size(12)
         .child(div().min_w(0).truncate().child(item ? item.title : `${lead?.program?.name ?? ""} · ${tilde(lead?.cwd)}`))
         .when(Boolean(item), el => el.child(phase(item))).when(Boolean(agent), el => el.child(status(agent.status)).child(mono(ago(agent.since), 10).flex_none().text_color(t.muted)))
-        .when(Boolean(item?.next), el => el.child(div().min_w(0).truncate().text_color(t.muted).text_size(11).child(`→ ${item.next}`))))
+        .when(Boolean(item?.next), el => el.child(next(item.next, 11, t.muted).flex_1().truncate())))
       .child(nav("inbox", "Inbox", "inbox", store.snap.inbox.length)).child(nav("prs", "PR", "pr", f.review)).child(nav("issues", "Issue", "issue"))
       .child(nav("kanban", "Kanban", "kanban")).child(nav("summary", "Ringkasan", "chart"))
       .child(pan("files", "Files", "file")).child(pan("changes", "Changes", "changes")).child(pan("worker", "Worker", "worker"));
@@ -79,7 +79,7 @@ export class SideView {
       .child(div().pl(18).w_full().text_size(11).line_height("15px").text_color(t.muted).child(item?.title ?? `${agent?.program?.name ?? pane?.program?.name ?? "Terminal"} · ${tilde(pane?.cwd).split("/").slice(-2).join("/")}`))
       .when(Boolean(item || agent), el => el.child(h_flex().pl(18).gap(4).items_center().when(Boolean(item), x => x.child(phase(item))).when(Boolean(agent), x => x.child(status(st)))
         .when(ask, x => x.child(chip("PUTUSAN", C.lime, true))).when(Boolean(item?.ref), x => x.child(mono(item.ref, 9.5).text_color(t.muted)))))
-      .when(Boolean(item?.next), el => el.child(div().pl(18).w_full().truncate().text_size(10.5).text_color(t.dim).child(`→ ${item.next}`)));
+      .when(Boolean(item?.next), el => el.child(div().pl(18).w_full().child(next(item.next, 10.5, t.dim).truncate())));
   }
   render() {
     const t = theme(), folded = this.folded(), blocked = openItems().filter(i => live(i) === "blocked").length, asks = decisions().length;

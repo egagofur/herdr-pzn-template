@@ -98,5 +98,5 @@ export function ago(t, long = false) {
 }
 export const money = n => `$${(n ?? 0) >= 100 ? Math.round(n) : (n ?? 0).toFixed(2)}`;
 export const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-export const greeting = () => { const h = new Date().getHours(); return h < 4 ? "Udah larut 🌌" : h < 11 ? "Pagi ☀️" : h < 15 ? "Siang 🌤️" : h < 18 ? "Sore 🌇" : h < 22 ? "Malam 🌙" : "Udah larut 🌌"; };
+export const greeting = () => { const h = new Date().getHours(); return h < 4 ? "Udah larut {moon}" : h < 11 ? "Pagi {sun}" : h < 15 ? "Siang {sun-cloud}" : h < 18 ? "Sore {sunset}" : h < 22 ? "Malam {moon}" : "Udah larut {moon}"; };
 export const tilde = p => (p ?? "").replace(home(), "~");
