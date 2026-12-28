@@ -21,7 +21,7 @@ Yang bertanda `KURANG` harus beres dulu. Herdr: https://github.com/herdrdev/herd
 4. Pakai Mattermost atau Slack? Kalau tidak, lewati langkah 5.
 5. Mau notifikasi walau jendela Herdr tertutup? Kalau tidak, lewati langkah 6.
 
-Jangan tanya batas worker: installer memilihnya dari RAM (5, 10, atau 20).
+Jangan tanya batas worker atau mode laptop: keduanya dipilih dari RAM. Sebutkan mode yang terpilih di akhir, dan cara menggantinya (`--laptop orang-have` atau `programmer-gaji-umr`).
 
 ## 3. Pasang
 Tunjukkan dulu apa yang akan berubah, lalu pasang dengan opsi yang sama tanpa `--dry-run`:

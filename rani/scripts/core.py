@@ -8,6 +8,18 @@ NOTE = ("Catatan: hanya baris pertama kata Bos; judul, permintaan, pilihan, isi,
 CONFIG = os.path.join(ROOT, "config.json")
 
 
+# An agent is about 100 MB; the MCP servers it starts can add several hundred MB per session.
+MODES = {"orang-have": {"title": "Orang Have", "mcp": True, "poll": 5},
+         "programmer-gaji-umr": {"title": "Programmer Gaji UMR", "mcp": False, "poll": 15}}
+
+
+def laptop(name):
+    try: gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
+    except (ValueError, OSError): gb = 0  # unknown: stay light
+    if name not in MODES: name = "orang-have" if gb >= 15 else "programmer-gaji-umr"  # a 16 GB machine can report a little less
+    return {"id": name, "ram": gb, "workers": 3 if name != "orang-have" else 5 if gb < 30 else 10, **MODES[name]}
+
+
 def load_config():
     with open(os.path.join(ROOT, "config.example.json"), encoding="utf-8") as f: cfg = json.load(f)
     try:
@@ -15,6 +27,9 @@ def load_config():
     except FileNotFoundError: mine = {}
     # Groups like "notify" may be partial: missing keys keep their default.
     cfg.update({k: {**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v for k, v in mine.items()})
+    cfg["mode"] = laptop(cfg["laptop"])
+    if not cfg["max_workers"]: cfg["max_workers"] = cfg["mode"]["workers"]
+    if cfg["notify"]["minutes"] is None: cfg["notify"]["minutes"] = cfg["mode"]["poll"]
     return cfg
 
 

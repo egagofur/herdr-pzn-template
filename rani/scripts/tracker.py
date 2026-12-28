@@ -101,7 +101,8 @@ def main():
                 if v is not None: it[k] = v; changed.append(f"{k}={v}")
             if a.decision is not None:
                 it["decision"] = a.decision
-                it["status"] = "needs_decision" if a.decision else "working"
+                # An explicit --status wins; an answered decision only resumes an item that was waiting for it.
+                if a.status is None and (a.decision or it["status"] == "needs_decision"): it["status"] = "needs_decision" if a.decision else "working"
                 changed.append("decision=" + a.decision)
             elif it["status"] != "needs_decision":
                 it["decision"] = ""

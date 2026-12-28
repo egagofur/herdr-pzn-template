@@ -1,5 +1,5 @@
 import { div } from "gpui-kit";
-import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { h_flex, v_flex, Input, InputState, TextView } from "gpui-base";
 import { closeOverlay, props, theme } from "herdr";
 import { act, ago, copy, dayKey, openUrl, refreshAdapters, stamp, store } from "./data.js";
 import { C, Composer, btn, chip, heading, history, icon, linkRow, mono, rich, slab, stat } from "./ui.js";
@@ -35,7 +35,9 @@ export class InboxView {
       .child(h_flex().gap(6).items_center().child(chip(name, color, true, mark)).when(Boolean(URGENCY[it.urgency]), el => el.child(chip(...URGENCY[it.urgency], true))).child(mono(`${it.id.toUpperCase()} · DIBUAT ${stamp(it.created)} (${ago(it.created, true).toUpperCase()}) · UPDATE ${stamp(it.updated)}`, 9.5).text_color(t.muted)))
       .child(div().w_full().mt(8).mb(10).text_size(19).line_height("25px").font_bold().child(it.title))
       .when(Boolean(it.now), el => el.child(v_flex().w_full().mb(10).p(10).gap(5).border(1.5).border_color(C.cyan).border_l(5).bg(t.raised).child(mono(`STATUS SEKARANG · ${ago(it.now_at, true)}`, 9.5).font_bold().text_color(C.cyan)).child(mono(it.now, 12).font_bold())))
-      .when(Boolean(it.ask), el => el.child(slab(C.white, v_flex().p(11).gap(6).text_color(C.ink).child(mono("YANG DIMINTA", 9.5).font_bold()).child(div().text_size(12.5).line_height("18px").child(it.ask)), { border: C.lime, bg: C.lime, id: "ask" })))
+      .when(Boolean(it.ask), el => // dark ground: messages can be long
+        el.child(v_flex().w_full().min_w(0).p(11).gap(6).border(1.5).border_color(C.grey).bg(t.raised).child(mono("YANG DIMINTA", 9.5).font_bold().text_color(t.muted))
+          .child(div().w_full().text_size(12.5).line_height("18px").child(TextView.markdown(`ask-${it.id}`, it.ask).raw_html(false).selectable(true)))))
       .child(head("ASAL")).child(h_flex().gap(26).children([["DARI", it.from, t.foreground], ["SUMBER", it.source, C.cyan]].map(([a, b, c]) => v_flex().gap(4).child(mono(a, 9.5).text_color(t.muted)).child(mono(b, 12).font_bold().text_color(c)))))
       .when(it.links.length > 0, el => el.child(head(`LINK (${it.links.length})`)).children(it.links.map((l, i) => linkRow(`l-${i}`, l, () => openUrl(l.url)))))
       .when(Boolean(it.context), el => el.child(head("KONTEKS DARI RANI")).child(div().w_full().text_size(12).line_height("18px").child(it.context)))

@@ -28,7 +28,7 @@ def module(name):
 
 def status():
     runs = core.read("adapters.json", {})
-    return [{"name": n, "title": meta(n)["title"], "enabled": bool(settings(n).get("enabled")), "minutes": settings(n)["minutes"],
+    return [{"name": n, "title": meta(n)["title"], "enabled": bool(settings(n).get("enabled")), "minutes": max(settings(n)["minutes"], core.CFG["mode"]["poll"]),
              **{k: runs.get(n, {}).get(k) for k in ("at", "tried", "error")}} for n in names()]
 
 

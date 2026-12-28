@@ -2,7 +2,8 @@
   "boss": "Bos",
   "coordinator": "rani",
   "space": "kerja",
-  "max_workers": 5,
+  "laptop": "auto",
+  "max_workers": null,
   "agent": "claude",
   "agents": {
     "claude": { "argv": ["claude", "--name", "{tab}", "--session-id", "{session}", "--settings", "{settings}"] },
@@ -18,7 +19,7 @@
   "adapters": {},
   "notify": {
     "enabled": false,
-    "minutes": 5,
+    "minutes": null,
     "quiet_hours": ""
   }
 }
