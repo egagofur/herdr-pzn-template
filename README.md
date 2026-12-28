@@ -69,6 +69,8 @@ python3 -I ~/rani/scripts/adapter.py disable mattermost
 
 **Mattermost** memasukkan mention dan DM yang belum kamu balas, dan menutup itemnya setelah kamu balas. Butuh CLI [mattermost-agent](https://github.com/egagofur/Mattermost-Agent) yang sudah login.
 
+PR, issue, dan adapter diambil otomatis hanya saat jendela Herdr terlihat, supaya hemat RAM. Begitu dibuka lagi, data yang lewat waktu diambil dalam sekitar satu menit.
+
 Membuat adapter baru: tambah folder `rani/adapters/<nama>/` berisi
 
 - `adapter.json`: `title`, `description`, `defaults` (wajib ada `enabled` dan `minutes`)
