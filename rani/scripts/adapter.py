@@ -34,15 +34,19 @@ def status():
 
 def configure(name, enabled, pairs=()):
     known = {**meta(name)["defaults"]}
+    validate = enabled and getattr(module(name), "validate", None)  # optional: refuse bad settings before they are saved
     with core.edit_config() as cfg:
         mine = cfg.setdefault("adapters", {}).setdefault(name, {})
         for p in pairs:
             k, sep, v = p.partition("=")
-            if not sep or k not in known: raise SystemExit(f"--set {p}: pakai salah satu dari {', '.join(known)}")
+            if not sep or k not in known: raise SystemExit(f"--set: tulis KUNCI=NILAI, kuncinya salah satu dari {', '.join(known)}")  # not echoed: may hold a secret
             if isinstance(known[k], list): v = [x.strip() for x in v.split(",") if x.strip()]
             elif isinstance(known[k], int): v = int(v)
             mine[k] = v
         mine["enabled"] = enabled
+        if validate:
+            try: validate({**known, **mine})
+            except ValueError as e: raise SystemExit(f"{name} tidak diaktifkan: {e}")
 
 
 def merge(name, title, rows):
