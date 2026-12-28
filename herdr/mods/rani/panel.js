@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, run, spaces, theme } from "herdr";
-import { act, ago, agentOf, copy, dayKey, decisions, greeting, itemOf, live, liveCount, money, openItems, refreshForge, reload, stamp, store, tabOf, tilde } from "./data.js";
+import { act, ago, agentOf, copy, dayKey, decisions, greeting, itemOf, live, liveCount, money, openItems, refreshForge, reload, stamp, store, tabOf, tilde, who } from "./data.js";
 import { C, MONO, bar, btn, chip, heading, history, label, mono, next, phase, rich, slab, status, stop, icon } from "./ui.js";
 import { open, openSession } from "./frame.js";
 
@@ -73,8 +73,10 @@ export class PanelView {
         .child(v_flex().w_full().mt(8).px(9).py(8).gap(7).border(1.5).border_color(C.grey)
           .child(h_flex().w_full().gap(6).items_center().child(mono("MODE LAPTOP", 10).font_bold()).child(mono(`${mode.ram ? `RAM ${mode.ram} GB · ` : ""}MCP ${mode.mcp ? "nyala" : "mati"} · cek ${mode.poll} mnt`, 9.5).text_color(t.muted)))
           .child(h_flex().w_full().flex_wrap().gap(5).children([["auto", "OTOMATIS"], ["programmer-gaji-umr", "PROGRAMMER GAJI UMR"], ["orang-have", "ORANG HAVE"]].map(([id, name]) => btn(`mode-${id}`, name, (_e, cx) => cx.spawn(() => act("laptop", ["set", id], "Mode laptop diganti. Berlaku untuk sesi baru")), { solid: s.config.laptop === id ? C.lime : null, color: s.config.laptop === "auto" && mode.id === id ? C.lime : null, small: true })))))
+        .child(h_flex().w_full().mt(8).px(9).py(8).gap(6).items_center().border(1.5).border_color(C.grey).child(mono("KOORDINATOR", 10).font_bold())
+          .child(mono(who(), 10).flex_1().min_w(0).truncate().text_color(t.muted)).child(btn("rename", "GANTI NAMA", () => open("name", {}, { width: 420, height: 150 }), { small: true })))
         .when(asks.length > 0, el => el.child(heading("01", "PERLU DIJAWAB {pickaxe}", C.lime)).child(cards(asks)))
-        .child(heading("02", "DIKERJAIN {wind}", C.purple, chip(doing.length, C.purple, true))).child(doing.length ? cards(doing) : mono("Belum ada worker. Minta Rani jalankan satu.", 10.5).text_color(t.muted))
+        .child(heading("02", "DIKERJAIN {wind}", C.purple, chip(doing.length, C.purple, true))).child(doing.length ? cards(doing) : mono(`Belum ada worker. Minta ${who()} jalankan satu.`, 10.5).text_color(t.muted))
         .when(queued.length > 0, el => el.child(heading("03", "ANTRE", C.cyan)).child(cards(queued)))];
   }
   worker(item, tab) {

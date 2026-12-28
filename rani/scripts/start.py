@@ -5,9 +5,10 @@ import core
 
 name = core.CFG["coordinator"]
 if core.find_terminal(name):
-    print("Rani sudah jalan"); raise SystemExit
+    print(core.CFG["name"], "sudah jalan"); raise SystemExit
 argv = ["claude", "--name", name, "--settings", os.path.join(core.ROOT, "rani-settings.json")]
 if not core.CFG["mode"]["mcp"]: argv.append("--strict-mcp-config")
+core.tell_name()
 spaces = json.loads(core.sh([core.binary("herdr-app"), "ls"]).stdout).get("spaces", [])
 space = next((s["id"] for s in spaces if s.get("name") == core.CFG["space"]), None)
 cmd, args = ("tab.new", {"space": space, "name": name}) if space else ("space.new", {"name": core.CFG["space"], "tab": name})

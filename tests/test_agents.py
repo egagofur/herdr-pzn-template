@@ -6,10 +6,12 @@ FAKE = '''#!{py}
 import json, os, sys
 home, a = os.environ["HOME"], sys.argv[1:]
 f = os.path.join(home, "tabs.json"); tabs = json.load(open(f)) if os.path.exists(f) else []
-if a[0] == "do": tabs.append(json.loads(a[2])); json.dump(tabs, open(f, "w")); print("{}")
+if a[:2] == ["do", "tab.rename"]: open(os.path.join(home, "renamed.txt"), "w").write(a[2]); print("{}")
+elif a[0] == "do": tabs.append(json.loads(a[2])); json.dump(tabs, open(f, "w")); print("{}")
+elif a[0] == "get": print(json.dumps({"labels": {"herdr.tab": "tb0"}}))
 elif a[0] == "send": open(os.path.join(home, "sent.txt"), "a").write(a[1] + "|" + a[2] + "\\n")
 elif os.path.basename(sys.argv[0]) == "herdr-app": print(json.dumps({"spaces": [{"id": "s1", "name": "kerja"}]}))
-else: print(json.dumps({"terminals": [{"address": "t0", "state": "live", "where": "kerja / rani", "cwd": home}] + [{"address": f"t{i+1}", "state": "live", "where": "kerja / " + t["name"], "cwd": t["folder"]} for i, t in enumerate(tabs)]}))
+else: print(json.dumps({"terminals": [{"address": "t0", "state": "live", "where": "kerja / rani", "cwd": home, "status": os.environ.get("RANI_IS", "idle")}] + [{"address": f"t{i+1}", "state": "live", "where": "kerja / " + t["name"], "cwd": t["folder"]} for i, t in enumerate(tabs)]}))
 '''
 
 
@@ -38,6 +40,19 @@ class Agents(Base):
         self.start("b", "--mcp"); self.assertNotIn("--strict-mcp-config", self.tab()["argv"])
         self.start("c", "--agent", "droid"); self.assertNotIn("--strict-mcp-config", self.tab()["argv"])
         self.assertIn("Batas 3 worker penuh", self.start("d", ok=False))
+
+    def test_rename(self):
+        cfg = lambda: json.loads(self.get("rani ku/config.json"))["coordinator"]
+        for bad in ("w-x", "!!", "a" * 25): self.assertIn("Nama:", self.rani_py("name", "set", bad, ok=False))
+        self.env["RANI_IS"] = "working"; self.assertIn("lagi kerja", self.rani_py("name", "set", "Siti", ok=False)); self.env["RANI_IS"] = "idle"
+        self.start("a"); self.assertIn("Masih ada worker", self.rani_py("name", "set", "Siti", ok=False)); self.assertEqual(cfg(), "rani")
+        os.remove(os.path.join(self.tmp, "tabs.json"))
+        self.assertIn("Mbak Siti", self.rani_py("name", "set", "Mbak Siti")); self.assertEqual(cfg(), "mbak-siti")
+        self.assertEqual(json.loads(self.get("renamed.txt")), {"id": "tb0", "name": "mbak-siti"})
+        self.assertEqual(self.get("sent.txt").splitlines(), ["t0|/rename mbak-siti", "t0|Mulai sekarang namamu Mbak Siti. Cukup balas ok."])
+        self.assertIn("Mbak Siti (sesi `mbak-siti`)", self.get("rani ku/data/name.md"))
+        self.rani_py("snapshot"); self.assertEqual(json.loads(self.get("rani ku/data/snapshot.json"))["config"]["name"], "Mbak Siti")
+        self.install(); self.assertEqual(cfg(), "mbak-siti")  # an update keeps it
 
     def test_droid(self):
         self.start("b", "--agent", "droid"); t, w = self.tab(), self.item("b")["worker"]

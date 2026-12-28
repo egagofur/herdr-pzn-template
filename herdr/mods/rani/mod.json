@@ -4,32 +4,37 @@
   {
    "title": "Inbox",
    "command": "rani.inbox",
-   "group": "Rani"
+   "group": "Board"
   },
   {
    "title": "Catat ke Inbox",
    "command": "rani.capture",
-   "group": "Rani"
+   "group": "Board"
   },
   {
    "title": "PR",
    "command": "rani.prs",
-   "group": "Rani"
+   "group": "Board"
   },
   {
    "title": "Issue",
    "command": "rani.issues",
-   "group": "Rani"
+   "group": "Board"
   },
   {
    "title": "Kanban",
    "command": "rani.kanban",
-   "group": "Rani"
+   "group": "Board"
+  },
+  {
+   "title": "Ganti nama koordinator",
+   "command": "rani.name",
+   "group": "Board"
   },
   {
    "title": "Ringkasan",
    "command": "rani.summary",
-   "group": "Rani"
+   "group": "Board"
   }
  ]
 }

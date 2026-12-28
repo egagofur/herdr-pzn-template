@@ -28,6 +28,7 @@ def load_config():
     # Groups like "notify" may be partial: missing keys keep their default.
     cfg.update({k: {**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v for k, v in mine.items()})
     cfg["mode"] = laptop(cfg["laptop"])
+    cfg["name"] = cfg["coordinator"].replace("-", " ").title()  # shown to people; `coordinator` is the tab
     if not cfg["max_workers"]: cfg["max_workers"] = cfg["mode"]["workers"]
     if cfg["notify"]["minutes"] is None: cfg["notify"]["minutes"] = cfg["mode"]["poll"]
     return cfg
@@ -45,6 +46,12 @@ def edit_config():
 
 
 CFG = load_config()
+
+
+def tell_name():
+    """CLAUDE.md imports this file, so a new session knows its name."""
+    os.makedirs(DATA, exist_ok=True)
+    with open(path("name.md"), "w", encoding="utf-8") as f: f.write(f"Namamu {CFG['name']} (sesi `{CFG['coordinator']}`).\n")
 
 
 def now():
@@ -124,15 +131,15 @@ def find_terminal(tab):
     return next((t for t in terminals() if t.get("where") == where and t.get("state") == "live"), None)
 
 
-def to_coordinator(text):
-    t = find_terminal(CFG["coordinator"])
+def to_coordinator(text, t=None):
+    t = t or find_terminal(CFG["coordinator"])
     if not t:
-        raise SystemExit("Tab rani belum jalan. Buka dulu: python3 -I scripts/start.py")
+        raise SystemExit(f"Tab {CFG['coordinator']} belum jalan. Buka dulu: python3 -I scripts/start.py")
     r = sh([binary("hc"), "send", t["address"], text], timeout=30)
     if '"blocked"' in r.stderr + r.stdout:
-        raise SystemExit("Rani lagi nunggu jawabanmu di tab-nya. Jawab dulu, lalu kirim lagi.")
+        raise SystemExit(f"{CFG['name']} lagi nunggu jawabanmu di tab-nya. Jawab dulu, lalu kirim lagi.")
     if r.returncode:
-        raise SystemExit("Gagal kirim ke Rani: " + (r.stderr or r.stdout).strip())
+        raise SystemExit(f"Gagal kirim ke {CFG['name']}: " + (r.stderr or r.stdout).strip())
 
 
 def short(s, n=300):

@@ -351,11 +351,11 @@ def judge(d, item=None):
 def main():
     item = sys.argv[2] if sys.argv[1:2] == ["--deny"] else None
     why = judge(json.load(sys.stdin), item)
-    if why and item: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": f"Pengaman Rani: {why}. Agent ini tidak bisa menjalankannya. Jangan cari jalan lain: catat lewat tracker.py dengan --decision, lalu Rani yang menjalankannya setelah disetujui."}}, ensure_ascii=False))
-    elif why: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": f"Pengaman Rani: {why}. Setujui hanya kalau ini memang yang kamu mau."}}, ensure_ascii=False))
+    if why and item: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": f"Pengaman: {why}. Agent ini tidak bisa menjalankannya. Jangan cari jalan lain: catat lewat tracker.py dengan --decision, lalu koordinator yang menjalankannya setelah disetujui."}}, ensure_ascii=False))
+    elif why: print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": f"Pengaman: {why}. Setujui hanya kalau ini memang yang kamu mau."}}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
     try: main()
     except Exception as e:  # exit 2 blocks the call; any other failure would let it through
-        print(f"Pengaman Rani gagal memeriksa ({type(e).__name__}), jadi aksi ini ditahan.", file=sys.stderr); raise SystemExit(2)
+        print(f"Pengaman gagal memeriksa ({type(e).__name__}), jadi aksi ini ditahan.", file=sys.stderr); raise SystemExit(2)
