@@ -8,5 +8,6 @@
   ],
   "github": false,
   "gitlab_hosts": [],
+  "local_mcp": ["serena", "semble", "headroom", "context7", "ide", "playwright", "chrome-devtools"],
   "adapters": {}
 }

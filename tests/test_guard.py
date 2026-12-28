@@ -1,0 +1,213 @@
+import json, os, subprocess, sys, unittest
+from test_template import Base, ROOT
+
+HOLD = r"""
+git push
+git push origin main
+git -C /x push origin main
+cd /x && git push
+sh -c 'git push origin main'
+bash -lc "cd /x; git push"
+FOO=1 sudo -u me git push
+echo ok; (git push)
+echo "$(git push origin main)"
+`git push`
+if true; then git push; fi
+ls | xargs -n 1 git push origin
+env -u X git push
+timeout 60 git push
+eval "git push origin main"
+git push # don't forget
+true && \
+  git push
+rtk git push
+rtk proxy git push
+/usr/bin/git push
+g=git; $g push
+git $CMD
+git -c alias.x=push x
+git remote set-url origin https://example.com/x.git
+git config remote.origin.url https://example.com/x.git
+git config alias.kirim push
+git subtree push --prefix a origin b
+gh pr create --title x --body y
+gh pr merge 3 --squash
+gh -R a/b pr comment 3 --body x
+gh issue close 3
+gh release create v1
+gh workflow run x.yml
+gh repo delete a/b
+gh secret set X
+gh auth token
+gh api -X POST repos/a/b/issues
+gh api --method=DELETE repos/a/b
+gh api repos/a/b/issues -f title=x
+gh api graphql -f query='mutation { x }'
+gh api graphql -F query=@q.graphql
+glab mr create --fill
+glab mr note 3 -m x
+glab mr merge 3
+glab ci retry 3
+glab api projects/1/issues -f title=x
+npm publish
+pnpm publish --access public
+yarn npm publish
+bun publish
+npm run deploy
+pnpm deploy:prod
+yarn release
+npx vercel --prod
+vercel
+netlify deploy --prod
+wrangler deploy
+kubectl -n prod apply -f x.yml
+terraform apply
+aws s3 cp a s3://b
+gcloud run deploy x
+docker push a/b
+docker buildx build --push .
+cargo publish
+python3 -m twine upload dist/*
+gem push x.gem
+make deploy
+./scripts/deploy.sh
+bash scripts/release.sh
+scp a me@host:/x
+rsync -a dist/ me@host:/x
+ssh me@host 'systemctl restart x'
+mattermost send town "halo"
+mattermost --json reply town 1 "halo"
+mattermost cron run x
+curl -X POST https://example.com/x
+curl -sXPOST https://example.com/x
+curl -d a=1 https://example.com/x
+curl --json '{}' https://localhost:1@example.com/x
+curl -F f=@a https://example.com
+http POST https://example.com a=1
+python3 -c 'import os; os.system("git push")'
+python3 -c 'import subprocess; subprocess.run(["git", "push"])'
+node -e 'require("child_process").execSync("gh pr merge 3")'
+osascript -e 'tell application "Messages" to send "x"'
+find . -name x -exec git push \;
+echo 'git push' | sh
+bash <<< 'git push'
+echo 'tidak ditutup
+""".strip().split("\n")
+
+PASS = r"""
+git status
+git -C /x log --oneline -5
+git commit -m "docs: jelaskan git push dan gh pr create"
+git commit -m 'a; git push'
+git fetch origin && git rebase origin/main
+git push --dry-run origin main
+git stash push -m x
+git remote -v
+git config user.name
+git -c core.pager=cat log
+gh pr view 3 --json title
+gh pr list -R a/b
+gh pr checks 3
+gh run view 3 --log-failed
+gh issue list | head -5
+gh auth status
+gh search prs x
+gh api repos/a/b/pulls
+gh api -X GET search/issues -f q=x
+gh api graphql -f query='query { viewer { login } }'
+glab mr list
+glab mr diff 3
+glab ci status
+glab api projects/1/merge_requests
+npm install
+npm test
+npm run build
+pnpm exec tsc --noEmit
+npx eslint .
+kubectl -n prod get pods
+terraform plan
+docker build -t x .
+docker compose up -d
+python3 -m unittest discover -s tests
+python3 -c 'print("push")'
+curl -s https://example.com/x
+curl -s -X POST http://localhost:3000/api -d '{}'
+curl --json '{}' http://127.0.0.1:8080/x
+mattermost --json unread
+mattermost read town
+grep -rn "git push" docs
+rg 'gh pr merge' .
+echo "jangan git push dulu"
+ls -la > out.txt 2>&1
+echo it\'s fine
+make test
+""".strip().split("\n")
+
+
+class Guard(Base):
+    def setUp(self):
+        super().setUp(); self.install()
+        self.repo, self.tree = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "repo", ".claude", "worktrees", "a")
+        self.git("init", "-q", "--bare", "-b", "main", os.path.join(self.tmp, "hub.git")); self.git("init", "-q", "-b", "main", self.repo)
+        self.git("-C", self.repo, "remote", "add", "origin", os.path.join(self.tmp, "hub.git"))
+        self.git("-C", self.repo, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "x")
+        self.git("-C", self.repo, "push", "-q", "origin", "main"); self.git("-C", self.repo, "worktree", "add", "-q", "--no-track", "-b", "feature/a", self.tree)
+        self.put("rani ku/data/tracker.json", json.dumps({"items": {"a": {"status": "working", "worker": {"session": "s1", "worktree": self.tree, "branch": "feature/a"}}}}))
+        self.hook = json.loads(self.get("rani ku/worker-settings.json"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"].replace("python3", f"'{sys.executable}'", 1)
+
+    def git(self, *a): subprocess.run(["git", *a], check=True, env=self.env, capture_output=True)
+
+    def ask(self, command=None, tool="Bash", session="rani", cwd=None, raw=None):
+        r = subprocess.run(self.hook, shell=True, capture_output=True, text=True, env=self.env,
+                           input=raw or json.dumps({"session_id": session, "cwd": cwd or self.tmp, "tool_name": tool, "tool_input": {"command": command} if command else {}}))
+        if r.returncode: return r.returncode
+        return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout else None
+
+    def lists(self):
+        """Judge many commands in one process; the hook itself is checked in the other tests."""
+        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import guard; print(json.dumps([guard.judge({'tool_name': 'Bash', 'cwd': sys.argv[2], 'tool_input': {'command': c}}) for c in json.load(sys.stdin)]))"
+        out = lambda items: json.loads(self.run_py("-c", code, os.path.join(self.rani, "scripts"), self.tmp, stdin=json.dumps(items)))
+        return out(HOLD), out(PASS)
+
+    def test_commands(self):
+        held, passed = self.lists()
+        self.assertEqual([c for c, why in zip(HOLD, held) if not why], [], "harus tertahan")
+        self.assertEqual([(c, why) for c, why in zip(PASS, passed) if why], [], "harus lolos")
+
+    def test_hook_and_failures(self):
+        self.assertEqual(self.ask("git push origin main"), "ask"); self.assertIsNone(self.ask("git status"))
+        self.assertEqual(self.ask(raw="bukan json"), 2)
+        self.put("rani ku/data/tracker.json", "rusak"); self.assertEqual(self.ask("git status"), 2)
+        os.remove(os.path.join(self.rani, "scripts", "guard.py")); self.assertEqual(self.ask("git status"), 2)
+        self.assertEqual(json.loads(self.get("rani ku/rani-settings.json"))["hooks"]["PreToolUse"][0]["matcher"], "Bash|Monitor|PowerShell|mcp__.*")
+
+    def test_worker_pushes_only_its_own_branch(self):
+        mine = lambda c, **k: self.ask(c, session="s1", **{"cwd": self.tree, **k})
+        for c in ("git push -u origin feature/a", "git push origin HEAD", "git push origin feature/a:feature/a", f"cd '{self.tree}' && git push -q origin feature/a", f"git -C '{self.tree}' push origin feature/a"):
+            self.assertIsNone(mine(c), c)
+        for c in ("git push", "git push origin main", "git push origin feature/a:main", "git push origin HEAD:main", "git push -f origin feature/a", "git push --force-with-lease origin feature/a", "git push origin +feature/a",
+                  "git push origin :feature/a", "git push --delete origin feature/a", "git push --all origin", "git push origin feature/a main", "git push -o merge_request.create origin feature/a",
+                  "git push https://example.com/x feature/a", "git -c remote.origin.url=x push origin feature/a", "GIT_DIR=/x git push origin feature/a", "cd .. && git push origin feature/a",
+                  "cd $X && git push origin feature/a", "git push origin feature/a && git push origin main", "git push origin feature/a; gh pr create"):
+            self.assertEqual(mine(c), "ask", c)
+        self.assertEqual(self.ask("git push origin feature/a", cwd=self.tree), "ask")  # not that worker's session
+        self.git("-C", self.tree, "push", "-q", "-u", "origin", "feature/a"); self.assertIsNone(mine("git push"))
+        self.git("-C", self.tree, "config", "remote.origin.push", "feature/a:main"); self.assertEqual(mine("git push"), "ask")
+
+    def test_scripts_and_aliases(self):
+        self.put("x.sh", "#!/bin/sh\necho hai\ngit push origin main\n"); self.put("y.sh", "#!/bin/sh\n# git push di sini dilarang\necho hai\n")
+        self.put("k.py", 'import subprocess\nsubprocess.run(["gh", "pr", "merge", "3"])\n'); self.put("package.json", json.dumps({"scripts": {"kirim": "git push origin main", "cek": "tsc"}}))
+        for c, want in (("sh x.sh", "ask"), ("./x.sh", "ask"), ("python3 k.py", "ask"), ("npm run kirim", "ask"), ("sh y.sh", None), ("npm run cek", None), (f"python3 -I '{self.rani}/scripts/forge.py' list prs", None),
+                        ("cat > n.md <<'EOF'\ngit push\nEOF", None), ("bash <<'EOF'\ngit push\nEOF", "ask"), ("python3 - <<'EOF'\nimport os; os.system('git push')\nEOF", "ask")):
+            self.assertEqual(self.ask(c), want, c)
+        self.git("-C", self.repo, "config", "alias.kirim", "push origin main"); self.git("-C", self.repo, "config", "alias.s", "status -sb"); self.git("-C", self.repo, "config", "alias.z", "!gh pr merge 3")
+        for c, want in (("git kirim", "ask"), ("git z", "ask"), ("git s", None)): self.assertEqual(self.ask(c, cwd=self.repo), want, c)
+
+    def test_mcp(self):
+        for tool, want in (("mcp__mattermost__mattermost_send_message", "ask"), ("mcp__github__create_pull_request", "ask"), ("mcp__plugin_x_linear__updateIssue", "ask"), ("mcp__gmail__reply", "ask"),
+                           ("mcp__mattermost__mattermost_get_post", None), ("mcp__github__list_issues", None), ("mcp__serena__replace_symbol_body", None)):
+            self.assertEqual(self.ask(tool=tool), want, tool)
+
+
+if __name__ == "__main__":
+    unittest.main()

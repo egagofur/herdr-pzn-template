@@ -12,7 +12,7 @@ TUGAS:
 CARA KERJA:
 1. Ikuti CLAUDE.md, AGENTS.md, README, dan skill di repo ini. CLAUDE.md milik {rani} tidak berlaku untukmu. Kerja hanya di worktree ini; jangan ubah folder utama repo atau repo lain.
 2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.
-3. Yang sampai ke orang lain (push, PR/MR, merge, issue, komentar, publish, upload, deploy, kirim dokumen) dan migrasi database menunggu izin {boss} yang diteruskan {rani}, satu izin untuk satu aksi.
+3. Push biasa ke branch-mu sendiri (`git push -u origin {branch}`) boleh tanpa tanya. Yang lain yang sampai ke orang lain (push ke branch lain, force push, PR/MR, merge, issue, komentar, publish, upload, deploy, kirim dokumen) dan migrasi database menunggu izin {boss} yang diteruskan {rani}, satu izin untuk satu aksi. Pengaman akan memunculkan konfirmasi di tab ini; jangan mencari jalan lain untuk menghindarinya.
 4. Catat status di tracker setiap ganti langkah (mulai, test lolos/gagal, butuh keputusan, selesai), juga waktu {boss} memberi instruksi langsung di tab-mu:
    python3 -I {root}/scripts/tracker.py progress {id} "<apa yang sedang/baru terjadi>" --phase <build|ship> --next "<apa berikutnya, nunggu siapa>"
    - build = mengerjakan dan mengecek; ship = PR, CI, merge, publish, atau kirim.
@@ -77,7 +77,7 @@ def start(a):
 
     session, boss = str(uuid.uuid4()), core.CFG["boss"]
     task = a.task or STANDBY.format(boss=boss)
-    brief = BRIEF.format(id=a.id, boss=boss, rani=core.CFG["coordinator"], root=core.ROOT, task=task)
+    brief = BRIEF.format(id=a.id, boss=boss, rani=core.CFG["coordinator"], root=core.ROOT, task=task, branch=branch)
     settings = os.path.join(core.ROOT, "worker-settings.json")
     app("tab.new", {"name": tab, "space": space, "folder": tree, "focus": False,
                     "argv": ["claude", "--name", tab, "--session-id", session, "--settings", settings], "task": brief})
