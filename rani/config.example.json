@@ -7,7 +7,7 @@
   "agents": {
     "claude": { "argv": ["claude", "--name", "{tab}", "--session-id", "{session}", "--settings", "{settings}"] },
     "droid": { "argv": ["droid", "--auto", "medium", "--settings", "{settings}"] },
-    "agy": { "argv": ["agy", "--mode", "accept-edits", "--settings", "{settings}"] }
+    "agy": { "argv": ["agy", "--mode", "accept-edits", "--settings", "{settings}", "--prompt-interactive"] }
   },
   "repo_roots": [
     "~/code"
