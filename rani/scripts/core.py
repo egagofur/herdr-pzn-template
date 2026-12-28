@@ -1,5 +1,5 @@
 """Shared helpers: config, locked JSON stores, Herdr access."""
-import contextlib, datetime, fcntl, json, os, subprocess, tempfile
+import contextlib, datetime, fcntl, json, os, subprocess, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -11,9 +11,22 @@ CONFIG = os.path.join(ROOT, "config.json")
 def load_config():
     with open(os.path.join(ROOT, "config.example.json"), encoding="utf-8") as f: cfg = json.load(f)
     try:
-        with open(CONFIG, encoding="utf-8") as f: cfg.update(json.load(f))
-    except FileNotFoundError: pass
+        with open(CONFIG, encoding="utf-8") as f: mine = json.load(f)
+    except FileNotFoundError: mine = {}
+    # Groups like "notify" may be partial: missing keys keep their default.
+    cfg.update({k: {**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v for k, v in mine.items()})
     return cfg
+
+
+@contextlib.contextmanager
+def edit_config():
+    try:
+        with open(CONFIG, encoding="utf-8") as f: cfg = json.load(f)
+    except FileNotFoundError: cfg = {}
+    yield cfg
+    tmp = CONFIG + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f: json.dump(cfg, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, CONFIG)
 
 
 CFG = load_config()
@@ -46,12 +59,25 @@ def write(name, value):
 @contextlib.contextmanager
 def edit(name, default):
     """Read, change and save one store while holding its lock."""
-    os.makedirs(DATA, exist_ok=True)
-    with open(path("." + name + ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with lock(name):
         value = read(name, default)
         yield value
         write(name, value)
+
+
+@contextlib.contextmanager
+def lock(name, wait=True):
+    """One holder per name across processes. Yields False when it is taken and wait is off."""
+    os.makedirs(DATA, exist_ok=True)
+    with open(path("." + name + ".lock"), "w") as f:
+        try: fcntl.flock(f, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError: yield False
+        else: yield True
+
+
+def due(at, minutes):
+    """A fifth early still counts: the stamp is set when a fetch ends, so a timer of the same length would skip every other turn."""
+    return not at or time.time() - datetime.datetime.fromisoformat(at).timestamp() >= minutes * 60 * 0.8
 
 
 def log(entry, ev, text):

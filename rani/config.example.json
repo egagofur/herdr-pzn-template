@@ -9,5 +9,10 @@
   "github": false,
   "gitlab_hosts": [],
   "local_mcp": ["serena", "semble", "headroom", "context7", "ide", "playwright", "chrome-devtools"],
-  "adapters": {}
+  "adapters": {},
+  "notify": {
+    "enabled": false,
+    "minutes": 5,
+    "quiet_hours": ""
+  }
 }

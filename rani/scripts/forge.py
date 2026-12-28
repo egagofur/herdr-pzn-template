@@ -207,14 +207,17 @@ def about(x):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     s = p.add_subparsers(dest="cmd", required=True)
-    s.add_parser("refresh")
+    s.add_parser("refresh").add_argument("--due", type=float, metavar="MENIT", help="hanya kalau data sudah setua ini")
     s.add_parser("list").add_argument("kind", choices=["prs", "issues"])
     s.add_parser("comments").add_argument("id")
     s.add_parser("checks").add_argument("id")
     s.add_parser("show").add_argument("id")
     a = s.add_parser("send"); a.add_argument("id"); a.add_argument("text")
     a = p.parse_args()
-    if a.cmd == "refresh": return refresh()
+    if a.cmd == "refresh":
+        with core.lock("fetch", wait=a.due is None) as mine:
+            if mine and (a.due is None or core.due(core.read("forge.json", {}).get("at"), a.due)): refresh()
+        return
     if a.cmd == "list":
         for x in core.read("forge.json", {}).get(a.kind, []): print(x["id"], ",".join(x["roles"]), x["title"], x["url"], sep=" | ")
         return

@@ -31,10 +31,12 @@ export async function loadForge() {
 }
 
 export const autoMinutes = () => shared("rani.auto") ?? 5;
-export async function refreshForge() {
+export const refreshForge = () => pullForge([]);
+// With --due the script skips when another fetch runs or the data is fresh: the notify job (scripts/notify.py) fetches too.
+async function pullForge(due) {
   if (store.busy) return;
   store.busy = true; bump();
-  try { await script("forge", ["refresh"], 180000); await loadForge(); await reload(); }
+  try { await script("forge", ["refresh", ...due], 180000); await loadForge(); await reload(); }
   catch (e) { notify({ title: "PR/issue gagal diambil", body: String(e.message ?? e), level: "error" }); }
   store.busy = false; bump();
 }
@@ -58,6 +60,7 @@ export function poll(cx) {
       const paths = await watchFolder(`${ROOT}/data`);
       if (!paths.some(p => /\/(inbox|tracker|forge|sent|adapters)\.json$|izin\.jsonl$|\/usage\/[^/]+\.json$/.test(p))) continue;
       await sleep(cx, 400);
+      if (!store.busy && paths.some(p => p.endsWith("/forge.json"))) await loadForge();
       await reload();
       // Status lines write often while agents work.
       if (!paths.some(p => /(inbox|tracker)\.json$/.test(p))) await sleep(cx, 4000);
@@ -66,7 +69,7 @@ export function poll(cx) {
   cx.timer.every(60000, cx => {
     if (!window()?.visible) return;
     const auto = autoMinutes(), age = (Date.now() - Date.parse(store.snap.forge.at ?? 0)) / 60000;
-    cx.spawn(async () => { if (auto && age >= auto) await refreshForge(); else await reload(); if (adapterDue()) await refreshAdapters(); });
+    cx.spawn(async () => { if (auto && age >= auto) await pullForge(["--due", String(auto)]); else await reload(); if (adapterDue()) await refreshAdapters(); });
   });
 }
 

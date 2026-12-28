@@ -151,6 +151,8 @@ def main():
     if a.uninstall:
         app = find("herdr-app")
         if app and home == full("~/.config/herdr-app"): subprocess.run([app, "do", "layout.switch", '{"name":"main"}'], capture_output=True)
+        job = os.path.join(rani, "scripts", "notify.py")
+        if os.path.exists(job): subprocess.run([sys.executable, "-I", job, "disable"])  # its launchd job points at files removed below
     for f in write: save(f, want[f])
     if a.uninstall:  # Herdr's own editor hints in our mod folders
         gone += [f for f in (os.path.join(home, "mods", m, x) for m in ("rani", *SKIN.values()) for x in EDITOR) if os.path.exists(f)]
