@@ -20,13 +20,17 @@ def laptop(name):
     return {"id": name, "ram": gb, "workers": 3 if name != "orang-have" else 5 if gb < 30 else 10, **MODES[name]}
 
 
+def merge(base, mine):
+    """Groups like "notify" or one agent may be partial: missing keys keep their default."""
+    return {**base, **{k: merge(base[k], v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v for k, v in mine.items()}}
+
+
 def load_config():
     with open(os.path.join(ROOT, "config.example.json"), encoding="utf-8") as f: cfg = json.load(f)
     try:
         with open(CONFIG, encoding="utf-8") as f: mine = json.load(f)
     except FileNotFoundError: mine = {}
-    # Groups like "notify" may be partial: missing keys keep their default.
-    cfg.update({k: {**cfg[k], **v} if isinstance(v, dict) and isinstance(cfg.get(k), dict) else v for k, v in mine.items()})
+    cfg = merge(cfg, mine)
     cfg["mode"] = laptop(cfg["laptop"])
     cfg["name"] = cfg["coordinator"].replace("-", " ").title()  # shown to people; `coordinator` is the tab
     if not cfg["max_workers"]: cfg["max_workers"] = cfg["mode"]["workers"]
