@@ -64,7 +64,7 @@ def start(a):
     top = git(repo, "rev-parse", "--show-toplevel").stdout.strip()
     if not top: raise SystemExit(f"{repo} bukan repo git")
     if os.path.realpath(top) != repo: raise SystemExit(f"Pakai root repo: {top}")
-    agent, argv = agents.pick(a.agent)
+    agent, argv, model = agents.pick(a.agent, a.model)
     hold = agents.HOLD.get(agent)
     tab = "w-" + a.id
     running = live_workers()
@@ -91,7 +91,7 @@ def start(a):
     task = a.task or STANDBY.format(boss=boss)
     words = dict(boss=boss, rani=rani, branch=branch, outbound=OUTBOUND, done=DONE)
     brief = BRIEF.format(id=a.id, root=core.ROOT, task=task, rules=RULES[hold or "own"].format(**words), report=(SEND if agent == "claude" else TRACK).format(**words), **words)
-    run = agents.command(agent, argv, tab=tab, session=session, settings=agents.settings(agent, a.id), worktree=tree, item=a.id)
+    run = agents.command(agent, argv, tab=tab, session=session, settings=agents.settings(agent, a.id, model), model=model or "", worktree=tree, item=a.id)
     mcp = a.mcp or core.CFG["mode"]["mcp"]
     if agent == "claude" and not mcp: run.append("--strict-mcp-config")
     app("tab.new", {"name": tab, "space": space, "folder": tree, "focus": False, "argv": run, "task": brief})
@@ -101,7 +101,7 @@ def start(a):
         if term: break
         time.sleep(0.5)
     if not term: raise SystemExit("Tab dibuat, tapi terminalnya tidak muncul dalam 15 detik")
-    worker = {"name": tab, "agent": agent, "terminal": term["address"], "session": session if any("{session}" in x for x in argv) else None, "worktree": tree, "branch": branch, "base": base, "started": core.now()}
+    worker = {"name": tab, "agent": agent, "model": model, "terminal": term["address"], "session": session if any("{session}" in x for x in argv) else None, "worktree": tree, "branch": branch, "base": base, "started": core.now()}
     with core.edit("tracker.json", EMPTY) as store:
         new = a.id not in store["items"]
         it = store["items"].setdefault(a.id, {"id": a.id, "phase": "build", "next": "", "decision": "", "report": "", "created": core.now()})
@@ -111,7 +111,7 @@ def start(a):
         core.log(it, "worker", json.dumps(worker, ensure_ascii=False))
     sha = git(tree, "rev-parse", "--short", "HEAD").stdout.strip()
     if not hold: print(f"Perhatian: tidak ada pengaman aksi keluar untuk agent {agent}. Yang berlaku hanya izin bawaan agent itu.", file=sys.stderr)
-    print(json.dumps({"worker": tab, "agent": agent, "terminal": term["address"], "worktree": tree, "branch": branch, "base": f"{ref} ({sha})", "fetched": fetched,
+    print(json.dumps({"worker": tab, "agent": agent, "model": model, "terminal": term["address"], "worktree": tree, "branch": branch, "base": f"{ref} ({sha})", "fetched": fetched,
                       "workers": f"{len(running) + 1}/{core.CFG['max_workers']}"}, ensure_ascii=False, indent=1))
 
 
@@ -143,6 +143,7 @@ def main():
     a.add_argument("--task", help="brief lengkap; kosong = worker siaga"); a.add_argument("--base")
     a.add_argument("--mcp", action="store_true", help="nyalakan server MCP walau mode laptop mematikannya")
     a.add_argument("--agent", help="dari config `agents`: " + ", ".join(core.CFG["agents"]))
+    a.add_argument("--model", help="model agent itu, mis. deepseek-v4.1-flash-1017 untuk droid; kosong = dari config")
     s.add_parser("stop").add_argument("id")
     s.add_parser("list"); s.add_parser("repos")
     a = p.parse_args()

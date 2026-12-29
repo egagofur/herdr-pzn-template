@@ -79,7 +79,15 @@ Rani selalu Claude Code. Worker bawaannya juga Claude Code, tapi bisa agent lain
 | `droid` (Factory) | Lewat tracker | Ditolak; Rani yang menjalankannya setelah kamu setuju | Tidak tersedia |
 | `agy` (Antigravity CLI) | Lewat tracker | Izin bawaan agent: hampir semua perintah ditanya, dan `git push`, `gh`, dan sejenisnya selalu ditanya | Tidak tersedia |
 
-Agent lain bisa ditambah di `agents` pada config, misalnya `"codex": {"argv": ["codex"]}`. Isian yang tersedia: `{tab}`, `{session}`, `{settings}`, `{worktree}`, `{item}`. Agent tambahan tidak punya pengaman dari template ini; yang berlaku hanya izin bawaannya.
+Model worker dipilih per agent di config, atau per tugas dengan `worker.py start --model <id>`. Contoh supaya semua worker Droid memakai DeepSeek Flash:
+
+```json
+"agents": { "droid": { "model": "deepseek-v4.1-flash-1017" } }
+```
+
+Daftar model Droid ada di `droid exec --help`. Kosong berarti model bawaan agent itu.
+
+Agent lain bisa ditambah di `agents` pada config, misalnya `"codex": {"argv": ["codex"]}`. Isian yang tersedia: `{tab}`, `{session}`, `{settings}`, `{worktree}`, `{item}`, `{model}`. Agent tambahan tidak punya pengaman dari template ini; yang berlaku hanya izin bawaannya.
 
 Droid menampilkan dialog trust di tab worker untuk tiap worktree baru; jawab dulu supaya tugasnya mulai.
 

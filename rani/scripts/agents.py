@@ -9,27 +9,32 @@ READ = ["git status", "git diff", "git log", "git show", "git add", "git commit"
 OUT = ["git push", "git remote", "gh", "glab", "npm publish", "pnpm publish", "yarn publish", "docker push", "curl", "ssh", "scp", "rsync", "mattermost"]
 
 
-def pick(name):
-    """(name, argv) of an agent that is configured and installed."""
+def pick(name, model=None):
+    """(name, argv, model) of an agent that is configured and installed. No model = the agent's own default."""
     name = name or core.CFG["agent"]
     known = core.CFG["agents"]
     if name not in known: raise SystemExit(f"Agent {name} tidak dikenal. Yang ada di config: {', '.join(known)}")
     argv = known[name].get("argv")
     if not argv or not all(isinstance(x, str) for x in argv): raise SystemExit(f"config agents.{name}.argv harus daftar kata, mis. [\"{name}\"]")
     if not shutil.which(core.binary(argv[0])): raise SystemExit(f"Agent {name} belum terpasang: perintah {argv[0]} tidak ditemukan")
-    return name, argv
+    model = model or known[name].get("model")
+    if model and not re.fullmatch(r"[A-Za-z0-9][\w.:/\[\]-]*", str(model)): raise SystemExit(f"Nama model tidak dikenali: {model}")
+    if model and name == "claude": argv = [*argv, "--model", model]
+    elif model and name != "droid" and not any("{model}" in x for x in argv): raise SystemExit(f"Model untuk {name} diatur lewat {{model}} di config agents.{name}.argv")
+    return name, argv, model
 
 
 def script(name, *args): return " ".join(["python3 -I", *(shlex.quote(x) for x in (os.path.join(core.ROOT, "scripts", name), *args))])
 
 
-def settings(name, item):
+def settings(name, item, model=None):
     """The settings file for one worker, or "" when this agent has none here."""
     if name == "claude": return os.path.join(core.ROOT, "worker-settings.json")
     if name == "droid":
         # A hook "ask" is skipped at Droid's higher autonomy levels, so the guard refuses there.
         hook = lambda command: [{"hooks": [{"type": "command", "command": command, "timeout": 30, "onFailure": "block"}]}]
         value = {"hooks": {"PreToolUse": hook(script("guard.py", "--deny", item) + " || exit 2"), "SessionStart": [{"hooks": [{"type": "command", "command": script("agents.py", "session", item), "timeout": 10}]}]}}
+        if model: value["model"] = model  # interactive droid has no --model
     elif name == "agy":
         tracker = os.path.join(core.ROOT, "scripts", "tracker.py")
         value = {"permissions": {"allow": [f"command({x})" for x in (f"python3 -I {tracker}", *READ)], "ask": [f"command({x})" for x in OUT]}}

@@ -54,6 +54,15 @@ class Agents(Base):
         self.rani_py("snapshot"); self.assertEqual(json.loads(self.get("rani ku/data/snapshot.json"))["config"]["name"], "Mbak Siti")
         self.install(); self.assertEqual(cfg(), "mbak-siti")  # an update keeps it
 
+    def test_model(self):
+        self.start("a", "--model", "opus"); self.assertEqual(self.tab()["argv"][-2:], ["--model", "opus"])
+        cfg = json.loads(self.get("rani ku/config.json")); cfg["agents"] = {"droid": {"model": "deepseek-x"}}; self.put("rani ku/config.json", json.dumps(cfg))
+        model = lambda: json.loads(open(self.tab()["argv"][4]).read())
+        self.start("b", "--agent", "droid"); self.assertEqual(self.tab()["argv"][:4], ["droid", "--auto", "medium", "--settings"])  # a partial entry keeps the command
+        self.assertEqual((model()["model"], self.item("b")["worker"]["model"]), ("deepseek-x", "deepseek-x")); self.assertIn("PreToolUse", model()["hooks"])
+        self.start("c", "--agent", "droid", "--model", "lain-1"); self.assertEqual(model()["model"], "lain-1")
+        self.assertIn("{model}", self.start("d", "--agent", "agy", "--model", "x", ok=False)); self.assertIn("tidak dikenali", self.start("d", "--model=--yolo", ok=False))
+
     def test_droid(self):
         self.start("b", "--agent", "droid"); t, w = self.tab(), self.item("b")["worker"]
         self.assertEqual(t["argv"][:4], ["droid", "--auto", "medium", "--settings"]); self.assertIsNone(w["session"]); self.assertNotIn("SendMessage", t["task"])
