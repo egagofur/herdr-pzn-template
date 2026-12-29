@@ -211,6 +211,22 @@ class Guard(Base):
         self.git("-C", self.tree, "push", "-q", "-u", "origin", "feature/a"); self.assertIsNone(mine("git push"))
         self.git("-C", self.tree, "config", "remote.origin.push", "feature/a:main"); self.assertEqual(mine("git push"), "ask")
 
+    def test_worker_uploads_only_its_own_images(self):
+        mine = lambda c, **k: self.ask(c, session="s1", **{"cwd": self.tree, **k})
+        rel = "repo/.claude/worktrees/a/"
+        for f in (rel + "a.png", rel + "sub/b.PNG", "luar.png"):
+            p = self.put(f, "")
+            with open(p, "wb") as out: out.write(b"\x89PNG\r\n\x1a\nxxxx")
+        self.put(rel + "rahasia.png", "TOKEN=1"); self.put(rel + ".env", "TOKEN=1"); os.symlink(os.path.join(self.tmp, "luar.png"), os.path.join(self.tree, "tautan.png"))
+        up = lambda path, where="projects/:fullpath/uploads", more="": f"glab api --method POST {where} --form 'file=@{path}'{more}"
+        for c in (up("a.png"), up(self.tree + "/sub/b.PNG"), "rtk proxy " + up("a.png"), up("a.png") + " | jq -r .markdown", f"cd '{self.tree}'; " + up("a.png"), "glab api -X POST projects/:id/uploads --form file=@a.png"):
+            self.assertIsNone(mine(c), c)
+        for c in (up(".env"), up("rahasia.png"), up("tautan.png"), up("../../../../luar.png"), up("tidak-ada.png"), up("$F"), up("*.png"), up("a.png", "projects/99/uploads"), up("a.png", "projects/:fullpath/issues"),
+                  up("a.png", more=" --hostname lain.test"), up("a.png", more=" -R x/y"), up("a.png", more=" --form 'file=@.env'"), "GITLAB_HOST=lain.test " + up("a.png"), "export GITLAB_HOST=lain.test; " + up("a.png"),
+                  "cd ..; " + up(self.tree + "/a.png"), up("a.png") + "; glab mr create --fill", up("a.png").replace("glab", "gh")):
+            self.assertEqual(mine(c), "ask", c)
+        self.assertEqual(self.ask(up("a.png"), cwd=self.tree), "ask")  # not that worker's session
+
     def test_scripts_and_aliases(self):
         self.put("x.sh", "#!/bin/sh\necho hai\ngit push origin main\n"); self.put("y.sh", "#!/bin/sh\n# git push di sini dilarang\necho hai\n")
         self.put("k.py", 'import subprocess\nsubprocess.run(["gh", "pr", "merge", "3"])\n'); self.put("package.json", json.dumps({"scripts": {"kirim": "git push origin main", "cek": "tsc"}}))

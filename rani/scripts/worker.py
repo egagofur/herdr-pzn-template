@@ -20,7 +20,8 @@ CARA KERJA:
    - Satu baris, pendek, tanpa token/secret. Hanya item {id}; status done/dropped urusan {rani}.
 {report}"""
 OUTBOUND = "push ke branch lain, force push, PR/MR, merge, issue, komentar, publish, upload, deploy, kirim dokumen"
-PUSH = "3. Push biasa ke branch-mu sendiri (`git push -u origin {branch}`) boleh tanpa tanya. "
+PUSH = ("3. Push biasa ke branch-mu sendiri (`git push -u origin {branch}`) boleh tanpa tanya. Di GitLab, gambar bukti dari worktree ini juga boleh, satu perintah per file, path ditulis langsung, dijalankan dari worktree ini: "
+        "`glab api --method POST projects/:fullpath/uploads --form 'file=@<path>'`. Cek dulu gambarnya tidak memuat token, password, atau data pribadi. ")
 RULES = {
     "ask": "2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.\n" + PUSH + "Yang lain yang sampai ke orang lain ({outbound}) dan migrasi database menunggu izin {boss} yang diteruskan {rani}, satu izin untuk satu aksi. Pengaman akan memunculkan konfirmasi di tab ini; jangan mencari jalan lain untuk menghindarinya.",
     "deny": "2. Kalau sebuah aksi butuh izin, minta saja: {boss} menjawabnya langsung di tab-mu di Herdr.\n" + PUSH + "Yang lain yang sampai ke orang lain ({outbound}) akan ditolak pengaman. Jangan mencari jalan lain: tulis perintah persisnya di --decision, {rani} yang menjalankannya setelah {boss} setuju. Migrasi database juga menunggu izin {boss}.",
