@@ -275,7 +275,24 @@ class Guard:
         if name == "gh" and (group, verb) in (("repo", "set-default"), ("repo", "gitignore"), ("repo", "license"), ("cache", "list")): return
         raise Ask(f"{name} {group} {verb}".strip() + " mengubah data di server")
 
+    def own_image(self, name, args):
+        """One picture from the worker's own worktree, uploaded to its own GitLab project. It shows up nowhere until an MR or comment links it."""
+        w, form = self.worker, [x for x in args if x.startswith("file=@")]
+        rest = [x for x in args if x not in form]
+        if name != "glab" or not w or not self.cwd or len(form) != 1 or re.search(r"(?i)\b(?:GITLAB|GLAB|GIT)_\w+=", self.whole): return False
+        if sorted(rest) not in (sorted(["api", flag, "POST", f"projects/{id}/uploads", "--form"]) for flag in ("--method", "-X") for id in (":fullpath", ":id")): return False
+        if rest[rest.index("POST") - 1] not in ("--method", "-X") or args[args.index(form[0]) - 1] != "--form": return False
+        tree, path = os.path.realpath(w["worktree"]), form[0][6:]
+        if re.search(r"[$`*?\[;]", path) or os.path.realpath(git_out(self.cwd, "rev-parse", "--show-toplevel") or "/") != tree: return False
+        path = os.path.realpath(os.path.join(self.cwd, path))
+        if not path.startswith(tree + os.sep) or not re.search(r"(?i)\.(?:png|jpe?g|gif|webp)$", path): return False
+        try:
+            with open(path, "rb") as f: head = f.read(12)
+        except OSError: return False
+        return head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF8")) or head[:4] == b"RIFF" and head[8:] == b"WEBP"
+
     def api(self, name, args):
+        if self.own_image(name, args): return
         method, body, text = None, False, " ".join(args)
         for i, x in enumerate(args):
             m = re.fullmatch(r"(?:-X=?|--method=)(.+)", x)

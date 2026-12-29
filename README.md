@@ -198,7 +198,7 @@ Sebelum Rani atau worker menjalankan perintah shell atau tool MCP, sebuah hook (
 - kirim pesan, dan request yang membawa data ke server selain localhost
 - tool MCP yang bukan tool baca, kecuali server di `local_mcp`
 
-Satu pengecualian: worker boleh push biasa ke branch-nya sendiri dari worktree-nya sendiri. Force push, hapus branch, dan push ke branch lain tetap ditahan. Kalau hook-nya gagal berjalan, aksinya ditolak.
+Dua pengecualian untuk worker: push biasa ke branch-nya sendiri dari worktree-nya sendiri, dan mengunggah gambar bukti dari worktree itu ke project GitLab-nya sendiri. Gambarnya baru terlihat orang lain setelah ditautkan di MR atau komentar, yang tetap ditanya, tapi isinya tidak diperiksa pengaman. Force push, hapus branch, dan push ke branch lain tetap ditahan. Kalau hook-nya gagal berjalan, aksinya ditolak.
 
 **Batasnya.** Ini pagar untuk agent yang keliru, bukan sandbox. Yang tidak tertangkap: program yang menyembunyikan aksinya (misalnya skrip yang memanggil API sendiri), klik di browser, agent lain yang dijalankan dari dalam sesi, dan sesi Claude yang kamu buka sendiri di luar template. Migrasi database juga belum ditahan; Rani hanya diinstruksikan bertanya. Untuk branch penting, tetap pakai branch protection di GitHub atau GitLab.
 
