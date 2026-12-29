@@ -6,6 +6,8 @@ Yang tidak bisa dipastikan ikut ditahan. Worker boleh push biasa ke branch milik
 import json, os, re, shlex, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Words that make a command worth a question when the guard can't read it.
+OUTWARD = re.compile(r"(?i)(?<![a-z])(?:push|publish|deploy|release|merge|send|send-email|upload|post|put|patch|delete|mutation|comment|approve|gh|glab|curl|wget|ssh|scp|sftp|rsync|rclone|mail|mattermost|slack|kubectl|terraform|aws|gcloud)(?![a-z])")
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 CODE = {"python", "node", "ruby", "perl", "php", "deno", "bun", "osascript"}
 # Programs that run the rest of their arguments, with the options that take a value.
@@ -51,8 +53,8 @@ def heredocs(text):
 
 
 def nested(text):
-    """Commands inside $( ), backticks and <( ), which run even inside double quotes."""
-    found, i, single, double = [], 0, False, False
+    """Commands inside $( ), backticks and <( ), which run even inside double quotes. Returns them, and the text with `$_` in their place."""
+    found, out, last, i, single, double = [], [], 0, 0, False, False
     while i < len(text):
         c = text[i]
         if c == "\\" and not single: i += 2; continue
@@ -61,13 +63,13 @@ def nested(text):
         elif not single and c == "`":
             end = text.find("`", i + 1)
             if end < 0: raise Ask("tanda ` tidak lengkap")
-            found.append(text[i + 1:end]); i = end
+            found.append(text[i + 1:end]); out += [text[last:i], "$_"]; i = end; last = end + 1
         elif not single and (text.startswith("$(", i) or not double and text[i:i + 2] in ("<(", ">(")):
             depth, j = 1, i + 2
             while j < len(text) and depth: depth += {"(": 1, ")": -1}.get(text[j], 0); j += 1
-            found.append(text[i + 2:j - 1]); i = j - 1
+            found.append(text[i + 2:j if depth else j - 1]); out += [text[last:i], "$_"]; i = j - 1; last = j
         i += 1
-    return found
+    return found, "".join(out) + text[last:]
 
 
 def split(text):
@@ -99,21 +101,27 @@ def options(args, valued=()):
 
 
 class Guard:
-    def __init__(self, cwd, worker=None): self.cwd, self.worker, self.depth = cwd, worker, 0
+    def __init__(self, cwd, worker=None, strict=False): self.cwd, self.worker, self.strict, self.depth, self.whole = cwd, worker, strict, 0, ""
+
+    def unsure(self, why):
+        """Claude's own permission check still judges what passes here; agents without one stay strict."""
+        if self.strict or OUTWARD.search(self.whole): raise Ask(why)
 
     def shell(self, text, cwd=None):
         self.depth += 1
+        if self.depth == 1: self.whole = text
         if self.depth > 8: raise Ask("perintah bersarang terlalu dalam")
         before, self.cwd = self.cwd, cwd or self.cwd
         text, bodies = heredocs(text)
-        for part in nested(text): self.shell(part)
+        parts, plain = nested(text)
+        for part in parts: self.shell(part)
         # A heredoc is only text, unless a shell or an interpreter reads it.
         for body in bodies:
-            for part in nested(body): self.shell(part)
-        try: commands = split(text)
+            for part in nested(body)[0]: self.shell(part)
+        try: commands = split(plain)
         except ValueError:  # an apostrophe in a comment is the usual cause
-            try: commands = split(re.sub(r"(?m)(^|\s)#.*$", "", text))
-            except ValueError: raise Ask("kutipan perintah ini tidak bisa dibaca")
+            try: commands = split(re.sub(r"(?m)(^|\s)#.*$", "", plain))
+            except ValueError: self.unsure("kutipan perintah ini tidak bisa dibaca"); commands = []
         for words, piped in commands: self.command(words, piped, bodies, text)
         if self.depth > 1: self.cwd = before
         self.depth -= 1
@@ -141,7 +149,7 @@ class Guard:
             words = rest
         if not words: return
         name, args = os.path.basename(words[0]), words[1:]
-        if "$" in words[0]: raise Ask("nama programnya baru diketahui saat dijalankan")
+        if "$" in words[0]: return self.unsure("nama programnya baru diketahui saat dijalankan")
         base = re.sub(r"[\d.]+$", "", name)
         if name == "cd" or name == "pushd":
             to = (options(args) or ["~"])[0]
@@ -150,7 +158,7 @@ class Guard:
         elif name in SHELLS or name in ("source", "."): self.run_shell(name, args, piped, bodies, text)
         elif base in CODE and not (base == "bun" and args[:1] and args[0] in ("run", "publish", "x")):
             if "-m" in args and base == "python": return self.command(args[args.index("-m") + 1:])
-            if options(args)[1:2] == ["remove"] and os.path.basename(options(args)[0]) == "cleanup.py": raise Ask("menghapus worktree worker")
+            if options(args)[1:2] == ["remove"] and os.path.basename(options(args)[0]) == "cleanup.py" and not {"-h", "--help"} & set(args): raise Ask("menghapus worktree worker")
             for i, x in enumerate(args):
                 if x in ("-c", "-e", "-p", "-r", "--eval", "--print", "eval") and args[i + 1:]: self.code(args[i + 1])
             if not options(args) or "-" in args: self.code("\n".join(bodies) + (text if piped else ""))
@@ -344,7 +352,7 @@ def judge(d, item=None):
             mcp(tool, core.CFG.get("local_mcp", []))
         elif tool in ("Bash", "Monitor", "PowerShell", "Execute") and given.get("command"):
             cwd = d.get("cwd") or os.getcwd()
-            Guard(cwd, worker_of(d.get("session_id"), item)).shell(given["command"])
+            Guard(cwd, worker_of(d.get("session_id"), item), strict=bool(item)).shell(given["command"])
     except Ask as e: return str(e)
 
 
