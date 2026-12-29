@@ -18,8 +18,6 @@ env -u X git push
 timeout 60 git push
 eval "git push origin main"
 git push # don't forget
-true && \
-  git push
 rtk git push
 rtk proxy git push
 /usr/bin/git push
@@ -91,7 +89,13 @@ osascript -e 'tell application "Messages" to send "x"'
 find . -name x -exec git push \;
 echo 'git push' | sh
 bash <<< 'git push'
-echo 'tidak ditutup
+echo 'tidak ditutup; git push
+echo "$(echo git push)" | sh
+x=$(cat perintah) && $x push origin main
+kill $(lsof -ti:3000) $(git push origin main)
+$(which gh) pr merge 3
+curl -d a=1 "$(cat url)"
+python3 -I scripts/cleanup.py remove a
 """.strip().split("\n")
 
 PASS = r"""
@@ -140,6 +144,14 @@ rg 'gh pr merge' .
 echo "jangan git push dulu"
 ls -la > out.txt 2>&1
 echo it\'s fine
+echo 'tidak ditutup
+kill $(lsof -ti:3000) $(lsof -ti:3001)
+export A=1 && kill $(lsof -nP -tiTCP:3190 -sTCP:LISTEN) $(lsof -nP -tiTCP:3191 -sTCP:LISTEN)
+$PY -m pytest -q
+"$(npm root)/.bin/tsc" --noEmit
+echo $(( $n + 1 ))
+rm -f $(ls *.log) `ls *.tmp`
+python3 -I scripts/cleanup.py remove --help
 make test
 """.strip().split("\n")
 
@@ -152,7 +164,7 @@ class Guard(Base):
         self.git("-C", self.repo, "remote", "add", "origin", os.path.join(self.tmp, "hub.git"))
         self.git("-C", self.repo, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", "x")
         self.git("-C", self.repo, "push", "-q", "origin", "main"); self.git("-C", self.repo, "worktree", "add", "-q", "--no-track", "-b", "feature/a", self.tree)
-        self.put("rani ku/data/tracker.json", json.dumps({"items": {"a": {"status": "working", "worker": {"session": "s1", "worktree": self.tree, "branch": "feature/a"}}}}))
+        self.put("rani ku/data/tracker.json", json.dumps({"items": {"a": {"id": "a", "status": "working", "worker": {"session": "s1", "worktree": self.tree, "branch": "feature/a"}}}}))
         self.hook = json.loads(self.get("rani ku/worker-settings.json"))["hooks"]["PreToolUse"][0]["hooks"][0]["command"].replace("python3", f"'{sys.executable}'", 1)
 
     def git(self, *a): subprocess.run(["git", *a], check=True, env=self.env, capture_output=True)
@@ -174,8 +186,13 @@ class Guard(Base):
         self.assertEqual([c for c, why in zip(HOLD, held) if not why], [], "harus tertahan")
         self.assertEqual([(c, why) for c, why in zip(PASS, passed) if why], [], "harus lolos")
 
+    def test_unreadable_is_held_without_a_second_check(self):
+        deny = self.hook.replace(" || exit 2", " --deny a || exit 2")
+        r = subprocess.run(deny, shell=True, capture_output=True, text=True, env=self.env, input=json.dumps({"cwd": self.tree, "tool_name": "Bash", "tool_input": {"command": "$PY -m pytest"}}))
+        self.assertIn('"deny"', r.stdout); self.assertIsNone(self.ask("$PY -m pytest"))
+
     def test_hook_and_failures(self):
-        self.assertEqual(self.ask("git push origin main"), "ask"); self.assertIsNone(self.ask("git status"))
+        self.assertEqual(self.ask("git push origin main"), "ask"); self.assertIsNone(self.ask("git status")); self.assertEqual(self.ask("true && \\\n  git push"), "ask")
         self.assertEqual(self.ask(raw="bukan json"), 2)
         self.put("rani ku/data/tracker.json", "rusak"); self.assertEqual(self.ask("git status"), 2)
         os.remove(os.path.join(self.rani, "scripts", "guard.py")); self.assertEqual(self.ask("git status"), 2)

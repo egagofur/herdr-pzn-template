@@ -179,6 +179,10 @@ python3 -I ~/rani/scripts/notify.py disable
 
 ### Pengaman aksi keluar
 
+Tujuannya: agent bekerja sendiri, dan kamu hanya ditanya untuk hal yang sampai ke orang lain. Perintah lokal seperti tes, build, commit, atau mematikan server dev tidak ditahan pengaman ini. Perintah Claude yang tidak bisa dibaca pengaman hanya ditahan kalau di dalamnya ada kata aksi keluar seperti `push`, `deploy`, atau `curl`; sisanya dinilai izin bawaan Claude Code. Di auto mode, izin bawaan itu jarang bertanya.
+
+Dialog "Trust this folder?" datang dari Claude Code, sekali per repo, dan worktree worker ikut repo induknya. Template ini sengaja tidak menjawabnya untukmu, karena isi repo yang dipercaya bisa menjalankan perintah di komputermu.
+
 Sebelum Rani atau worker menjalankan perintah shell atau tool MCP, sebuah hook (`~/rani/scripts/guard.py`) memeriksanya. Aksi yang sampai ke luar komputermu memunculkan konfirmasi di tab-nya, juga saat Claude Code memakai auto mode:
 
 - push, PR/MR, merge, komentar, issue, rilis, dan perubahan lain lewat `git`, `gh`, atau `glab`
